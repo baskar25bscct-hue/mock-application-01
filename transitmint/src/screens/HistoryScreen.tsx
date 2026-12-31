@@ -1,64 +1,139 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { TransitMode, TripLog } from '../models/transit';
-import { MODE_META } from '../data/mockData';
+import {
+  FoodSafetyRule,
+  RefrigeratorUnit,
+  TemperatureLog,
+  UnitStatus,
+} from '../models/coldChain';
 import { AppTheme } from '../theme/theme';
+import { LogTempModal } from '../components/LogTempModal';
 
 interface HistoryScreenProps {
   theme: AppTheme;
-  trips: TripLog[];
-  onDeleteTrip: (id: string) => void;
-  onOpenAddTrip: () => void;
+  tempLogs: TemperatureLog[];
+  refrigerators: RefrigeratorUnit[];
+  safetyRules: FoodSafetyRule[];
+  onLogTemperature: (log: TemperatureLog) => void;
 }
 
-const MODE_FILTERS: ('all' | TransitMode)[] = ['all', 'metro', 'bus', 'rail', 'ferry'];
+const STATUS_FILTERS: { key: 'all' | UnitStatus; label: string }[] = [
+  { key: 'all', label: 'All Status' },
+  { key: 'optimal', label: 'Optimal' },
+  { key: 'warning', label: 'Warning' },
+  { key: 'critical', label: 'Critical' },
+];
+
+const DATE_FILTERS: { key: 'all' | 'today' | '7d'; label: string }[] = [
+  { key: 'all', label: 'All Dates' },
+  { key: 'today', label: 'Today' },
+  { key: '7d', label: 'Last 7 Days' },
+];
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   theme,
-  trips,
-  onDeleteTrip,
-  onOpenAddTrip,
+  tempLogs,
+  refrigerators,
+  safetyRules,
+  onLogTemperature,
 }) => {
   const c = theme.colors;
   const [query, setQuery] = useState('');
-  const [modeFilter, setModeFilter] = useState<'all' | TransitMode>('all');
+  const [unitFilter, setUnitFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7d'>('all');
+  const [logModalVisible, setLogModalVisible] = useState(false);
 
-  const filtered = trips.filter((t) => {
-    const matchesMode = modeFilter === 'all' || t.mode === modeFilter;
+  const todayIso = useMemo(() => getTodayIsoDate(), []);
+
+  const filteredLogs = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matchesQuery =
-      !q || t.route.toLowerCase().includes(q) || t.mode.toLowerCase().includes(q);
-    return matchesMode && matchesQuery;
-  });
+    const nowMs = Date.now();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
 
-  const totalFareValue = filtered.reduce((acc, t) => acc + t.fare, 0);
-  const totalSaved = filtered.reduce((acc, t) => acc + t.savedWithPass, 0);
+    return tempLogs.filter((log) => {
+      if (unitFilter !== 'all' && log.unitId !== unitFilter) return false;
+      if (statusFilter !== 'all' && log.status !== statusFilter) return false;
+
+      if (dateFilter === 'today' && log.dateLabel !== todayIso) return false;
+      if (dateFilter === '7d') {
+        const logMs = Date.parse(log.recordedAt);
+        if (!Number.isNaN(logMs) && nowMs - logMs > sevenDaysMs) return false;
+      }
+
+      if (q) {
+        const hay = `${log.unitName} ${log.note} ${log.dateLabel} ${log.classificationReason ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [dateFilter, query, statusFilter, tempLogs, todayIso, unitFilter]);
+
+  const avgTemp =
+    filteredLogs.length > 0
+      ? filteredLogs.reduce((sum, l) => sum + l.tempC, 0) / filteredLogs.length
+      : null;
+  const unsafeCount = filteredLogs.filter(
+    (l) => l.status === 'warning' || l.status === 'critical'
+  ).length;
+
+  const hasActiveFilters =
+    query.trim().length > 0 ||
+    unitFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    dateFilter !== 'all';
+
+  const clearFilters = () => {
+    setQuery('');
+    setUnitFilter('all');
+    setStatusFilter('all');
+    setDateFilter('all');
+  };
+
+  const getStatusStyle = (status: UnitStatus) => {
+    if (status === 'critical') return { color: c.danger, bg: c.dangerSoft, label: 'Critical' };
+    if (status === 'warning') return { color: c.warning, bg: c.warningSoft, label: 'Warning' };
+    return { color: c.success, bg: c.successSoft, label: 'Optimal' };
+  };
 
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View>
-          <Text style={[styles.title, { color: c.text }]}>Trip History</Text>
+          <Text style={[styles.title, { color: c.text }]}>Reading History</Text>
           <Text style={[styles.subtitle, { color: c.textMuted }]}>
-            Search and review your recent commutes
+            Previous temperature logs & food safety checks
           </Text>
         </View>
         <Pressable
-          onPress={onOpenAddTrip}
-          style={[styles.addBtn, { backgroundColor: c.primary }]}
+          onPress={() => setLogModalVisible(true)}
+          disabled={refrigerators.length === 0}
+          style={[
+            styles.addBtn,
+            { backgroundColor: c.primary, opacity: refrigerators.length === 0 ? 0.5 : 1 },
+          ]}
+          accessibilityLabel="Record temperature"
         >
           <Ionicons name="add" size={20} color="#FFFFFF" />
         </Pressable>
       </View>
 
-      {/* Search Bar */}
+      {/* Search */}
       <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Ionicons name="search-outline" size={18} color={c.textMuted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search route or transit mode..."
+          placeholder="Search unit, note, or date..."
           placeholderTextColor={c.textMuted}
           style={[styles.searchInput, { color: c.text }]}
         />
@@ -69,14 +144,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         )}
       </View>
 
-      {/* Mode Filters */}
+      {/* Status & Date Filters */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        {MODE_FILTERS.map((m) => {
-          const active = modeFilter === m;
+        {STATUS_FILTERS.map((f) => {
+          const active = statusFilter === f.key;
           return (
             <Pressable
-              key={m}
-              onPress={() => setModeFilter(m)}
+              key={f.key}
+              onPress={() => setStatusFilter(f.key)}
               style={[
                 styles.chip,
                 {
@@ -86,7 +161,60 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               ]}
             >
               <Text style={[styles.chipText, { color: active ? '#FFFFFF' : c.textSecondary }]}>
-                {m === 'all' ? 'All Modes' : MODE_META[m].label}
+                {f.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+        {DATE_FILTERS.map((f) => {
+          const active = dateFilter === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => setDateFilter(f.key)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active ? c.primarySoft : c.surface,
+                  borderColor: active ? c.primary : c.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: active ? c.primary : c.textSecondary },
+                ]}
+              >
+                {f.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+        {refrigerators.map((u) => {
+          const active = unitFilter === u.id;
+          return (
+            <Pressable
+              key={u.id}
+              onPress={() => setUnitFilter(active ? 'all' : u.id)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active ? c.primarySoft : c.surface,
+                  borderColor: active ? c.primary : c.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: active ? c.primary : c.textSecondary },
+                ]}
+              >
+                {u.name}
               </Text>
             </Pressable>
           );
@@ -96,69 +224,101 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       {/* Summary Strip */}
       <View style={[styles.summaryStrip, { backgroundColor: c.surface, borderColor: c.border }]}>
         <View style={styles.summaryItem}>
-          <Text style={[styles.summaryLabel, { color: c.textMuted }]}>TRIPS</Text>
-          <Text style={[styles.summaryVal, { color: c.text }]}>{filtered.length}</Text>
+          <Text style={[styles.summaryLabel, { color: c.textMuted }]}>READINGS</Text>
+          <Text style={[styles.summaryVal, { color: c.text }]}>{filteredLogs.length}</Text>
         </View>
         <View style={[styles.vLine, { backgroundColor: c.border }]} />
         <View style={styles.summaryItem}>
-          <Text style={[styles.summaryLabel, { color: c.textMuted }]}>FARE VALUE</Text>
-          <Text style={[styles.summaryVal, { color: c.text }]}>${totalFareValue.toFixed(2)}</Text>
+          <Text style={[styles.summaryLabel, { color: c.textMuted }]}>AVG TEMP</Text>
+          <Text style={[styles.summaryVal, { color: c.text }]}>
+            {avgTemp !== null ? `${avgTemp.toFixed(1)}°C` : '—'}
+          </Text>
         </View>
         <View style={[styles.vLine, { backgroundColor: c.border }]} />
         <View style={styles.summaryItem}>
-          <Text style={[styles.summaryLabel, { color: c.textMuted }]}>SAVED</Text>
-          <Text style={[styles.summaryVal, { color: c.success }]}>${totalSaved.toFixed(2)}</Text>
+          <Text style={[styles.summaryLabel, { color: c.textMuted }]}>UNSAFE</Text>
+          <Text
+            style={[
+              styles.summaryVal,
+              { color: unsafeCount > 0 ? c.danger : c.success },
+            ]}
+          >
+            {unsafeCount}
+          </Text>
         </View>
       </View>
 
-      {/* Trip Rows */}
-      <View style={styles.list}>
-        {filtered.map((trip) => (
-          <View
-            key={trip.id}
-            style={[styles.tripCard, { backgroundColor: c.surface, borderColor: c.border }]}
-          >
-            <View style={[styles.modeIcon, { backgroundColor: c.surfaceMuted }]}>
-              <Ionicons name={MODE_META[trip.mode].icon} size={19} color={c[trip.mode]} />
-            </View>
-            <View style={styles.tripInfo}>
-              <Text style={[styles.tripRoute, { color: c.text }]} numberOfLines={1}>
-                {trip.route}
-              </Text>
-              <Text style={[styles.tripMeta, { color: c.textMuted }]}>
-                {MODE_META[trip.mode].label} · {trip.dateLabel} · {trip.timeLabel}
-              </Text>
-              {trip.usedPassName ? (
-                <Text style={[styles.passBadge, { color: c.primary }]}>
-                  Covered by {trip.usedPassName}
-                </Text>
-              ) : null}
-            </View>
-            <View style={styles.rightCol}>
-              <Text style={[styles.fareText, { color: c.text }]}>
-                ${trip.fare.toFixed(2)}
-              </Text>
-              <Pressable
-                onPress={() => onDeleteTrip(trip.id)}
-                hitSlop={8}
-                accessibilityLabel="Delete trip"
-              >
-                <Ionicons name="trash-outline" size={16} color={c.textMuted} />
-              </Pressable>
-            </View>
-          </View>
-        ))}
+      {hasActiveFilters && (
+        <Pressable onPress={clearFilters} style={styles.clearRow}>
+          <Ionicons name="refresh-outline" size={14} color={c.primary} />
+          <Text style={[styles.clearText, { color: c.primary }]}>Clear active filters</Text>
+        </Pressable>
+      )}
 
-        {filtered.length === 0 && (
+      {/* Logs List */}
+      <View style={styles.list}>
+        {filteredLogs.map((log) => {
+          const st = getStatusStyle(log.status);
+          return (
+            <View
+              key={log.id}
+              style={[styles.logCard, { backgroundColor: c.surface, borderColor: c.border }]}
+            >
+              <View style={[styles.tempBadge, { backgroundColor: st.bg }]}>
+                <Text style={[styles.tempValue, { color: st.color }]}>
+                  {log.tempC.toFixed(1)}°C
+                </Text>
+              </View>
+              <View style={styles.logInfo}>
+                <View style={styles.logTopRow}>
+                  <Text style={[styles.logUnit, { color: c.text }]} numberOfLines={1}>
+                    {log.unitName}
+                  </Text>
+                  <View style={[styles.statusPill, { backgroundColor: st.bg }]}>
+                    <Text style={[styles.statusText, { color: st.color }]}>{st.label}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.logDate, { color: c.textMuted }]}>
+                  {log.dateLabel} · {log.timeLabel}
+                </Text>
+                <Text style={[styles.logNote, { color: c.textSecondary }]}>{log.note}</Text>
+                {log.classificationReason ? (
+                  <Text style={[styles.reasonText, { color: st.color }]}>
+                    {log.classificationReason}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+
+        {filteredLogs.length === 0 && (
           <View style={[styles.emptyCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-            <Ionicons name="time-outline" size={32} color={c.textMuted} />
-            <Text style={[styles.emptyTitle, { color: c.text }]}>No matching trips</Text>
+            <Ionicons name="thermometer-outline" size={32} color={c.textMuted} />
+            <Text style={[styles.emptyTitle, { color: c.text }]}>No matching readings</Text>
             <Text style={[styles.emptySub, { color: c.textMuted }]}>
-              Try clearing your search or tap + to log a new commute.
+              Adjust your filters or tap + to record a new temperature reading.
             </Text>
+            {hasActiveFilters && (
+              <Pressable
+                onPress={clearFilters}
+                style={[styles.emptyBtn, { backgroundColor: c.primarySoft }]}
+              >
+                <Text style={[styles.emptyBtnText, { color: c.primary }]}>Reset Filters</Text>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
+
+      <LogTempModal
+        visible={logModalVisible}
+        theme={theme}
+        refrigerators={refrigerators}
+        safetyRules={safetyRules}
+        onClose={() => setLogModalVisible(false)}
+        onSave={onLogTemperature}
+      />
     </ScrollView>
   );
 };
@@ -167,7 +327,7 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 28,
-    gap: 14,
+    gap: 12,
   },
   header: {
     flexDirection: 'row',
@@ -243,47 +403,75 @@ const styles = StyleSheet.create({
     width: 1,
     height: 26,
   },
+  clearRow: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  clearText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   list: {
     gap: 10,
   },
-  tripCard: {
+  logCard: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 12,
-    padding: 14,
+    padding: 13,
     borderRadius: 16,
     borderWidth: 1,
   },
-  modeIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+  tempBadge: {
+    minWidth: 64,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tripInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  tripRoute: {
+  tempValue: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  tripMeta: {
-    fontSize: 12,
+  logInfo: {
+    flex: 1,
+    gap: 3,
   },
-  passBadge: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  rightCol: {
-    alignItems: 'flex-end',
+  logTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
-  fareText: {
+  logUnit: {
+    flex: 1,
     fontSize: 14,
     fontWeight: '700',
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  logDate: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  logNote: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  reasonText: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 1,
   },
   emptyCard: {
     borderRadius: 18,
@@ -299,5 +487,15 @@ const styles = StyleSheet.create({
   emptySub: {
     fontSize: 13,
     textAlign: 'center',
+  },
+  emptyBtn: {
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  emptyBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

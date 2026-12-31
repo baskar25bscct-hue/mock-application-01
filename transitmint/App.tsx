@@ -265,9 +265,10 @@ export default function App() {
           {activeTab === 'history' && (
             <HistoryScreen
               theme={theme}
-              trips={trips}
-              onDeleteTrip={handleDeleteTrip}
-              onOpenAddTrip={() => setShowAddTrip(true)}
+              tempLogs={tempLogs}
+              refrigerators={refrigerators}
+              safetyRules={safetyRules}
+              onLogTemperature={handleLogTemperature}
             />
           )}
         </View>
