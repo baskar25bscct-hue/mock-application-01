@@ -1,0 +1,30 @@
+export type UnitStatus = 'optimal' | 'warning' | 'critical';
+
+export type AlertSeverity = 'critical' | 'warning' | 'info';
+
+export interface RefrigeratorUnit {
+  id: string;
+  name: string;
+  location: string;
+  type: 'Walk-in Cooler' | 'Transit Reefer' | 'Display Chiller' | 'Cold Storage';
+  currentTempC: number;
+  targetMinC: number;
+  targetMaxC: number;
+  humidityPct: number;
+  doorOpen: boolean;
+  lastUpdated: string;
+  status: UnitStatus;
+  historyC: number[];
+}
+
+export interface TempAlert {
+  id: string;
+  unitId: string;
+  unitName: string;
+  title: string;
+  message: string;
+  severity: AlertSeverity;
+  tempC: number;
+  timestamp: string;
+  acknowledged: boolean;
+}

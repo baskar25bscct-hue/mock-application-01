@@ -4,7 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { darkTheme, lightTheme, ThemeMode } from './src/theme/theme';
 import { INITIAL_PASSES, INITIAL_TRIPS } from './src/data/mockData';
+import { INITIAL_ALERTS, INITIAL_REFRIGERATORS } from './src/data/coldChainData';
 import { TabKey, TransitPass, TripLog } from './src/models/transit';
+import { RefrigeratorUnit, TempAlert } from './src/models/coldChain';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -34,10 +36,17 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [passes, setPasses] = useState<TransitPass[]>(INITIAL_PASSES);
   const [trips, setTrips] = useState<TripLog[]>(INITIAL_TRIPS);
+  const [refrigerators] = useState<RefrigeratorUnit[]>(INITIAL_REFRIGERATORS);
+  const [alerts, setAlerts] = useState<TempAlert[]>(INITIAL_ALERTS);
   const [showAddTrip, setShowAddTrip] = useState(false);
 
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
-  const activePass = passes.find((p) => p.status === 'active') ?? passes[0];
+
+  const handleAcknowledgeAlert = (alertId: string) => {
+    setAlerts((prev) =>
+      prev.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a))
+    );
+  };
 
   const handleToggleTheme = () => {
     setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -136,12 +145,10 @@ export default function App() {
             <DashboardScreen
               theme={theme}
               userName={session?.name}
-              activePass={activePass}
-              trips={trips}
-              monthlyBudget={120}
+              refrigerators={refrigerators}
+              alerts={alerts}
               onToggleTheme={handleToggleTheme}
-              onOpenAddTrip={() => setShowAddTrip(true)}
-              onNavigate={setActiveTab}
+              onAcknowledgeAlert={handleAcknowledgeAlert}
               onLogout={() => void handleLogout()}
             />
           )}

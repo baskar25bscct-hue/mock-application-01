@@ -1,36 +1,71 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { TabKey, TransitPass, TripLog } from '../models/transit';
-import { MODE_META } from '../data/mockData';
+import { RefrigeratorUnit, TempAlert, UnitStatus } from '../models/coldChain';
 import { AppTheme } from '../theme/theme';
-import { PassCard } from '../components/PassCard';
+import { TempSparkline } from '../components/TempSparkline';
 
 interface DashboardScreenProps {
   theme: AppTheme;
   userName?: string;
-  activePass: TransitPass;
-  trips: TripLog[];
-  monthlyBudget: number;
+  refrigerators: RefrigeratorUnit[];
+  alerts: TempAlert[];
   onToggleTheme: () => void;
-  onOpenAddTrip: () => void;
-  onNavigate: (tab: TabKey) => void;
+  onAcknowledgeAlert: (alertId: string) => void;
   onLogout: () => void;
 }
+
+const STATUS_FILTERS: { key: 'all' | UnitStatus; label: string }[] = [
+  { key: 'all', label: 'All Units' },
+  { key: 'optimal', label: 'Optimal' },
+  { key: 'warning', label: 'Warning' },
+  { key: 'critical', label: 'Critical' },
+];
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   theme,
   userName,
-  activePass,
-  trips,
-  monthlyBudget,
+  refrigerators,
+  alerts,
   onToggleTheme,
-  onOpenAddTrip,
-  onNavigate,
+  onAcknowledgeAlert,
   onLogout,
 }) => {
   const c = theme.colors;
-  const firstName = userName?.trim().split(' ')[0] || 'Commuter';
+  const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
+  const firstName = userName?.trim().split(' ')[0] || 'Operator';
+
+  const activeAlerts = alerts.filter((a) => !a.acknowledged);
+  const criticalCount = activeAlerts.filter((a) => a.severity === 'critical').length;
+  const avgTemp =
+    refrigerators.length > 0
+      ? refrigerators.reduce((sum, u) => sum + u.currentTempC, 0) / refrigerators.length
+      : 0;
+
+  const filteredUnits =
+    statusFilter === 'all'
+      ? refrigerators
+      : refrigerators.filter((u) => u.status === statusFilter);
+
+  const getStatusStyle = (status: UnitStatus) => {
+    if (status === 'critical') {
+      return { color: c.danger, bg: c.dangerSoft, label: 'Critical' };
+    }
+    if (status === 'warning') {
+      return { color: c.warning, bg: c.warningSoft, label: 'Warning' };
+    }
+    return { color: c.success, bg: c.successSoft, label: 'Optimal' };
+  };
+
+  const getSeverityStyle = (severity: TempAlert['severity']) => {
+    if (severity === 'critical') {
+      return { color: c.danger, bg: c.dangerSoft, icon: 'alert-circle' as const };
+    }
+    if (severity === 'warning') {
+      return { color: c.warning, bg: c.warningSoft, icon: 'warning' as const };
+    }
+    return { color: c.accent, bg: c.accentSoft, icon: 'information-circle' as const };
+  };
 
   const confirmLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out of TransitMint?', [
@@ -39,20 +74,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     ]);
   };
 
-  const monthlySpend = trips.reduce((acc, t) => acc + (t.usedPassName ? 0 : t.fare), 0) + activePass.price;
-  const totalSaved = trips.reduce((acc, t) => acc + t.savedWithPass, 0) + 18.4;
-  const budgetRatio = Math.min(1, monthlySpend / monthlyBudget);
-
   return (
-    <ScrollView
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={styles.content}
-    >
-      {/* Top Header */}
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={[styles.greeting, { color: c.textMuted }]}>Good morning, {firstName}</Text>
-          <Text style={[styles.brand, { color: c.text }]}>TransitMint</Text>
+          <Text style={[styles.brand, { color: c.text }]}>Cold-Chain Monitor</Text>
         </View>
         <View style={styles.headerActions}>
           <Pressable
@@ -76,138 +104,255 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </View>
       </View>
 
-      {/* Hero Active Pass */}
-      <PassCard
-        theme={theme}
-        pass={activePass}
-        onPress={() => onNavigate('passes')}
-      />
-
-      {/* Quick Actions */}
-      <View style={styles.quickRow}>
-        <Pressable
-          onPress={onOpenAddTrip}
-          style={({ pressed }) => [
-            styles.primaryAction,
-            { backgroundColor: c.primary, opacity: pressed ? 0.9 : 1 },
-          ]}
-        >
-          <Ionicons name="add-circle-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.primaryActionText}>Log Trip</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onNavigate('planner')}
-          style={({ pressed }) => [
-            styles.secondaryAction,
+      {/* Active Critical/Warning Banner */}
+      {activeAlerts.length > 0 && (
+        <View
+          style={[
+            styles.alertBanner,
             {
-              backgroundColor: c.surface,
-              borderColor: c.border,
-              opacity: pressed ? 0.9 : 1,
+              backgroundColor: criticalCount > 0 ? c.dangerSoft : c.warningSoft,
+              borderColor: criticalCount > 0 ? c.danger : c.warning,
             },
           ]}
         >
-          <Ionicons name="calculator-outline" size={19} color={c.primary} />
-          <Text style={[styles.secondaryActionText, { color: c.text }]}>Compare Pass</Text>
-        </Pressable>
-      </View>
+          <Ionicons
+            name={criticalCount > 0 ? 'alert-circle' : 'warning'}
+            size={20}
+            color={criticalCount > 0 ? c.danger : c.warning}
+          />
+          <View style={styles.bannerCopy}>
+            <Text
+              style={[
+                styles.bannerTitle,
+                { color: criticalCount > 0 ? c.danger : c.warning },
+              ]}
+            >
+              {activeAlerts.length} Active Temperature Alert{activeAlerts.length === 1 ? '' : 's'}
+            </Text>
+            <Text style={[styles.bannerSub, { color: c.textSecondary }]} numberOfLines={1}>
+              {activeAlerts[0].unitName}: {activeAlerts[0].title}
+            </Text>
+          </View>
+        </View>
+      )}
 
-      {/* KPI Cards */}
+      {/* KPI Strip */}
       <View style={styles.statsRow}>
         <View style={[styles.statCard, { backgroundColor: c.surface, borderColor: c.border }]}>
           <View style={[styles.statIconWrap, { backgroundColor: c.primarySoft }]}>
-            <Ionicons name="trending-down-outline" size={16} color={c.primary} />
+            <Ionicons name="snow-outline" size={16} color={c.primary} />
           </View>
-          <Text style={[styles.statValue, { color: c.text }]}>${monthlySpend.toFixed(0)}</Text>
-          <Text style={[styles.statLabel, { color: c.textMuted }]}>Month Spend</Text>
-        </View>
-
-        <View style={[styles.statCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <View style={[styles.statIconWrap, { backgroundColor: c.successSoft }]}>
-            <Ionicons name="sparkles-outline" size={16} color={c.success} />
-          </View>
-          <Text style={[styles.statValue, { color: c.text }]}>${totalSaved.toFixed(0)}</Text>
-          <Text style={[styles.statLabel, { color: c.textMuted }]}>Total Saved</Text>
+          <Text style={[styles.statValue, { color: c.text }]}>{refrigerators.length}</Text>
+          <Text style={[styles.statLabel, { color: c.textMuted }]}>Units Online</Text>
         </View>
 
         <View style={[styles.statCard, { backgroundColor: c.surface, borderColor: c.border }]}>
           <View style={[styles.statIconWrap, { backgroundColor: c.accentSoft }]}>
-            <Ionicons name="navigate-outline" size={16} color={c.accent} />
+            <Ionicons name="thermometer-outline" size={16} color={c.accent} />
           </View>
-          <Text style={[styles.statValue, { color: c.text }]}>{trips.length}</Text>
-          <Text style={[styles.statLabel, { color: c.textMuted }]}>Trips Logged</Text>
+          <Text style={[styles.statValue, { color: c.text }]}>
+            {avgTemp.toFixed(1)}°C
+          </Text>
+          <Text style={[styles.statLabel, { color: c.textMuted }]}>Fleet Avg</Text>
+        </View>
+
+        <View style={[styles.statCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View
+            style={[
+              styles.statIconWrap,
+              { backgroundColor: activeAlerts.length > 0 ? c.dangerSoft : c.successSoft },
+            ]}
+          >
+            <Ionicons
+              name={activeAlerts.length > 0 ? 'warning-outline' : 'checkmark-circle-outline'}
+              size={16}
+              color={activeAlerts.length > 0 ? c.danger : c.success}
+            />
+          </View>
+          <Text
+            style={[
+              styles.statValue,
+              { color: activeAlerts.length > 0 ? c.danger : c.success },
+            ]}
+          >
+            {activeAlerts.length}
+          </Text>
+          <Text style={[styles.statLabel, { color: c.textMuted }]}>Active Alerts</Text>
         </View>
       </View>
 
-      {/* Monthly Budget Bar */}
-      <View style={[styles.budgetCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <View style={styles.budgetHeader}>
-          <Text style={[styles.budgetTitle, { color: c.text }]}>Monthly Transit Budget</Text>
-          <Text style={[styles.budgetRatio, { color: c.primary }]}>
-            ${monthlySpend.toFixed(2)} / ${monthlyBudget.toFixed(0)}
-          </Text>
-        </View>
-        <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}>
-          <View
-            style={[
-              styles.fill,
-              {
-                width: `${budgetRatio * 100}%`,
-                backgroundColor: budgetRatio > 0.85 ? c.warning : c.primary,
-              },
-            ]}
-          />
-        </View>
-        <Text style={[styles.budgetHint, { color: c.textMuted }]}>
-          {monthlySpend <= monthlyBudget
-            ? `You have $${(monthlyBudget - monthlySpend).toFixed(2)} left in your December budget.`
-            : `You are $${(monthlySpend - monthlyBudget).toFixed(2)} over your target budget.`}
+      {/* Refrigerators Section */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: c.text }]}>Refrigerators</Text>
+        <Text style={[styles.sectionCount, { color: c.textMuted }]}>
+          {filteredUnits.length} shown
         </Text>
       </View>
 
-      {/* Recent Trips */}
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: c.text }]}>Recent Trips</Text>
-        <Pressable onPress={() => onNavigate('history')}>
-          <Text style={[styles.seeAll, { color: c.primary }]}>See all</Text>
-        </Pressable>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+      >
+        {STATUS_FILTERS.map((f) => {
+          const active = f.key === statusFilter;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => setStatusFilter(f.key)}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: active ? c.primary : c.surface,
+                  borderColor: active ? c.primary : c.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  { color: active ? '#FFFFFF' : c.textSecondary },
+                ]}
+              >
+                {f.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.unitsList}>
+        {filteredUnits.map((unit) => {
+          const st = getStatusStyle(unit.status);
+          return (
+            <View
+              key={unit.id}
+              style={[
+                styles.unitCard,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: unit.status === 'critical' ? c.danger : c.border,
+                },
+              ]}
+            >
+              <View style={styles.unitTop}>
+                <View style={styles.unitInfo}>
+                  <Text style={[styles.unitName, { color: c.text }]}>{unit.name}</Text>
+                  <Text style={[styles.unitLoc, { color: c.textMuted }]}>
+                    {unit.location} · {unit.type}
+                  </Text>
+                </View>
+                <View style={[styles.statusPill, { backgroundColor: st.bg }]}>
+                  <View style={[styles.statusDot, { backgroundColor: st.color }]} />
+                  <Text style={[styles.statusText, { color: st.color }]}>{st.label}</Text>
+                </View>
+              </View>
+
+              <View style={styles.tempRow}>
+                <View style={styles.tempMain}>
+                  <Text style={[styles.tempValue, { color: unit.status === 'optimal' ? c.text : st.color }]}>
+                    {unit.currentTempC.toFixed(1)}°C
+                  </Text>
+                  <Text style={[styles.tempRange, { color: c.textMuted }]}>
+                    Target: {unit.targetMinC}°C to {unit.targetMaxC}°C
+                  </Text>
+                </View>
+                <TempSparkline
+                  values={unit.historyC}
+                  color={st.color}
+                  trackColor={c.surfaceMuted}
+                />
+              </View>
+
+              <View style={[styles.unitFooter, { borderTopColor: c.border }]}>
+                <View style={styles.metaChip}>
+                  <Ionicons name="water-outline" size={14} color={c.textMuted} />
+                  <Text style={[styles.metaText, { color: c.textSecondary }]}>
+                    {unit.humidityPct}% RH
+                  </Text>
+                </View>
+                <View style={styles.metaChip}>
+                  <Ionicons
+                    name={unit.doorOpen ? 'lock-open-outline' : 'lock-closed-outline'}
+                    size={14}
+                    color={unit.doorOpen ? c.warning : c.success}
+                  />
+                  <Text
+                    style={[
+                      styles.metaText,
+                      { color: unit.doorOpen ? c.warning : c.textSecondary },
+                    ]}
+                  >
+                    {unit.doorOpen ? 'Door Open' : 'Door Closed'}
+                  </Text>
+                </View>
+                <Text style={[styles.updatedText, { color: c.textMuted }]}>
+                  {unit.lastUpdated}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
       </View>
 
-      <View style={[styles.listCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-        {trips.slice(0, 3).map((trip, index) => (
-          <View
-            key={trip.id}
-            style={[
-              styles.tripRow,
-              index < 2 && { borderBottomWidth: 1, borderBottomColor: c.border },
-            ]}
-          >
-            <View style={[styles.modeCircle, { backgroundColor: c.surfaceMuted }]}>
-              <Ionicons
-                name={MODE_META[trip.mode].icon}
-                size={18}
-                color={c[trip.mode]}
-              />
-            </View>
-            <View style={styles.tripInfo}>
-              <Text style={[styles.tripRoute, { color: c.text }]} numberOfLines={1}>
-                {trip.route}
-              </Text>
-              <Text style={[styles.tripMeta, { color: c.textMuted }]}>
-                {trip.dateLabel} · {trip.timeLabel}
-              </Text>
-            </View>
-            <View style={styles.tripAmountCol}>
-              <Text style={[styles.tripFare, { color: c.text }]}>
-                {trip.usedPassName ? 'Pass' : `$${trip.fare.toFixed(2)}`}
-              </Text>
-              {trip.savedWithPass > 0 && (
-                <Text style={[styles.savedTag, { color: c.success }]}>
-                  +${trip.savedWithPass.toFixed(2)} saved
+      {/* Alerts Feed */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: c.text }]}>Temperature Alerts</Text>
+        <Text style={[styles.sectionCount, { color: activeAlerts.length > 0 ? c.danger : c.success }]}>
+          {activeAlerts.length > 0 ? `${activeAlerts.length} open` : 'All clear'}
+        </Text>
+      </View>
+
+      <View style={styles.alertsList}>
+        {alerts.map((alert) => {
+          const sv = getSeverityStyle(alert.severity);
+          return (
+            <View
+              key={alert.id}
+              style={[
+                styles.alertCard,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: c.border,
+                  opacity: alert.acknowledged ? 0.68 : 1,
+                },
+              ]}
+            >
+              <View style={[styles.alertIcon, { backgroundColor: sv.bg }]}>
+                <Ionicons name={sv.icon} size={19} color={sv.color} />
+              </View>
+              <View style={styles.alertBody}>
+                <View style={styles.alertTitleRow}>
+                  <Text style={[styles.alertTitle, { color: c.text }]} numberOfLines={1}>
+                    {alert.title}
+                  </Text>
+                  <Text style={[styles.alertTemp, { color: sv.color }]}>
+                    {alert.tempC.toFixed(1)}°C
+                  </Text>
+                </View>
+                <Text style={[styles.alertMeta, { color: c.textMuted }]}>
+                  {alert.unitName} · {alert.timestamp}
                 </Text>
-              )}
+                <Text style={[styles.alertMsg, { color: c.textSecondary }]}>
+                  {alert.message}
+                </Text>
+                {!alert.acknowledged ? (
+                  <Pressable
+                    onPress={() => onAcknowledgeAlert(alert.id)}
+                    style={[styles.ackBtn, { backgroundColor: c.primarySoft }]}
+                  >
+                    <Ionicons name="checkmark-done-outline" size={14} color={c.primary} />
+                    <Text style={[styles.ackText, { color: c.primary }]}>Acknowledge</Text>
+                  </Pressable>
+                ) : (
+                  <Text style={[styles.ackedLabel, { color: c.textMuted }]}>
+                    ✓ Acknowledged
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
     </ScrollView>
   );
@@ -217,7 +362,7 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 28,
-    gap: 16,
+    gap: 14,
   },
   header: {
     flexDirection: 'row',
@@ -230,7 +375,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   brand: {
-    fontSize: 26,
+    fontSize: 25,
     fontWeight: '800',
     letterSpacing: -0.5,
   },
@@ -245,47 +390,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
   },
-  dot: {
-    position: 'absolute',
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    top: 9,
-    right: 9,
-  },
-  quickRow: {
+  alertBanner: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
-  },
-  primaryAction: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 16,
-  },
-  primaryActionText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  secondaryAction: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 16,
     borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  secondaryActionText: {
-    fontSize: 15,
-    fontWeight: '700',
+  bannerCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  bannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  bannerSub: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   statsRow: {
     flexDirection: 'row',
@@ -306,7 +431,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   statValue: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
@@ -314,90 +439,176 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  budgetCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    gap: 10,
-  },
-  budgetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  budgetTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  budgetRatio: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  track: {
-    height: 8,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  budgetHint: {
-    fontSize: 12,
-  },
   sectionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 2,
+    justifyContent: 'space-between',
+    marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '700',
   },
-  seeAll: {
-    fontSize: 13,
+  sectionCount: {
+    fontSize: 12,
     fontWeight: '700',
   },
-  listCard: {
+  filterRow: {
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  filterText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  unitsList: {
+    gap: 12,
+  },
+  unitCard: {
     borderRadius: 18,
     borderWidth: 1,
-    overflow: 'hidden',
-  },
-  tripRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     padding: 14,
     gap: 12,
   },
-  modeCircle: {
-    width: 40,
-    height: 40,
+  unitTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  unitInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  unitName: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  unitLoc: {
+    fontSize: 12,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tempRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  tempMain: {
+    gap: 2,
+  },
+  tempValue: {
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+  },
+  tempRange: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  unitFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderTopWidth: 1,
+    paddingTop: 10,
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  metaText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  updatedText: {
+    marginLeft: 'auto',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  alertsList: {
+    gap: 10,
+  },
+  alertCard: {
+    flexDirection: 'row',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+  },
+  alertIcon: {
+    width: 38,
+    height: 38,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tripInfo: {
+  alertBody: {
     flex: 1,
-    gap: 2,
+    gap: 4,
   },
-  tripRoute: {
+  alertTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  alertTitle: {
+    flex: 1,
     fontSize: 14,
+    fontWeight: '700',
+  },
+  alertTemp: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  alertMeta: {
+    fontSize: 11,
     fontWeight: '600',
   },
-  tripMeta: {
+  alertMsg: {
     fontSize: 12,
+    lineHeight: 17,
   },
-  tripAmountCol: {
-    alignItems: 'flex-end',
-    gap: 2,
+  ackBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginTop: 4,
   },
-  tripFare: {
-    fontSize: 14,
+  ackText: {
+    fontSize: 11,
     fontWeight: '700',
   },
-  savedTag: {
-    fontSize: 10,
-    fontWeight: '700',
+  ackedLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });
