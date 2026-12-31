@@ -18,7 +18,7 @@ const TABS: {
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
   { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { key: 'planner', label: 'Planner', icon: 'calculator-outline', activeIcon: 'calculator' },
+  { key: 'planner', label: 'Analytics', icon: 'bar-chart-outline', activeIcon: 'bar-chart' },
   { key: 'passes', label: 'Passes', icon: 'wallet-outline', activeIcon: 'wallet' },
   { key: 'history', label: 'History', icon: 'time-outline', activeIcon: 'time' },
 ];

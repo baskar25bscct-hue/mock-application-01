@@ -19,7 +19,7 @@ import {
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
-import { PlannerScreen } from './src/screens/PlannerScreen';
+import { AnalyticsScreen } from './src/screens/AnalyticsScreen';
 import { PassesScreen } from './src/screens/PassesScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
@@ -254,7 +254,13 @@ export default function App() {
               onLogout={() => void handleLogout()}
             />
           )}
-          {activeTab === 'planner' && <PlannerScreen theme={theme} />}
+          {activeTab === 'planner' && (
+            <AnalyticsScreen
+              theme={theme}
+              refrigerators={refrigerators}
+              tempLogs={tempLogs}
+            />
+          )}
           {activeTab === 'passes' && (
             <PassesScreen
               theme={theme}
