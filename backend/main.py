@@ -1,4 +1,5 @@
 import json
+from contextlib import asynccontextmanager
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,7 +7,14 @@ from pydantic import BaseModel
 
 from database import get_connection, init_db, row_to_alert, row_to_rule, row_to_unit
 
-app = FastAPI(title="TransitMint Cold-Chain API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="TransitMint Cold-Chain API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -15,11 +23,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def startup() -> None:
-    init_db()
 
 
 class RefrigeratorPayload(BaseModel):
@@ -56,6 +59,18 @@ class SafetyRulePatch(BaseModel):
     dangerZoneMinC: Optional[float] = None
     dangerZoneMaxC: Optional[float] = None
     enabled: Optional[bool] = None
+
+
+class AlertPayload(BaseModel):
+    id: str
+    unitId: str
+    unitName: str
+    title: str
+    message: str
+    severity: str
+    tempC: float
+    timestamp: str
+    acknowledged: bool = False
 
 
 class ActivityPayload(BaseModel):
@@ -187,6 +202,27 @@ def create_log(payload: TempLogPayload) -> dict:
                 "UPDATE refrigerators SET currentTempC=?, status=?, lastUpdated=?, historyJson=? WHERE id=?",
                 (payload.tempC, payload.status, payload.timeLabel, json.dumps(hist), payload.unitId),
             )
+        conn.commit()
+    return payload.model_dump()
+
+
+@app.post("/api/alerts")
+def create_alert(payload: AlertPayload) -> dict:
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO alerts VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                payload.id,
+                payload.unitId,
+                payload.unitName,
+                payload.title,
+                payload.message,
+                payload.severity,
+                payload.tempC,
+                payload.timestamp,
+                int(payload.acknowledged),
+            ),
+        )
         conn.commit()
     return payload.model_dump()
 

@@ -36,6 +36,7 @@ import { exportTemperatureRecordsExcel } from './src/services/excelReportService
 import {
   apiAcknowledgeAlert,
   apiCreateActivityEvent,
+  apiCreateAlert,
   apiCreateRefrigerator,
   apiCreateTemperatureLog,
   apiDeleteRefrigerator,
@@ -344,6 +345,7 @@ export default function App() {
         acknowledged: false,
       };
       setAlerts((prev) => [newAlert, ...prev]);
+      void apiCreateAlert(newAlert).catch(() => undefined);
       if (notificationsEnabled) {
         void sendTemperatureAlertNotification(newAlert);
       }

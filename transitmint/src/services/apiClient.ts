@@ -75,6 +75,13 @@ export function apiCreateTemperatureLog(log: TemperatureLog): Promise<Temperatur
   });
 }
 
+export function apiCreateAlert(alert: TempAlert): Promise<TempAlert> {
+  return requestJson<TempAlert>('/api/alerts', {
+    method: 'POST',
+    body: JSON.stringify(alert),
+  });
+}
+
 export function apiAcknowledgeAlert(alertId: string): Promise<{ acknowledged: boolean }> {
   return requestJson<{ acknowledged: boolean }>(`/api/alerts/${alertId}/acknowledge`, {
     method: 'POST',
