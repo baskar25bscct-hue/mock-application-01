@@ -16,6 +16,11 @@ import {
   DEFAULT_SAFETY_RULES,
   classifyTemperatureReading,
 } from './src/services/safetyRules';
+import {
+  SimulationScenario,
+  generateBatchReadings,
+  generateSimulatedReading,
+} from './src/services/sensorSimulator';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -82,6 +87,19 @@ export default function App() {
   const handleResetRules = () => {
     setSafetyRules(DEFAULT_SAFETY_RULES);
     reclassifyAll(DEFAULT_SAFETY_RULES);
+  };
+
+  const handleSimulateSensor = (mode: SimulationScenario | 'batch') => {
+    if (refrigerators.length === 0) return;
+    if (mode === 'batch') {
+      const batch = generateBatchReadings(refrigerators, safetyRules, 1);
+      batch.forEach((reading) => handleLogTemperature(reading));
+      return;
+    }
+    const targetUnit =
+      refrigerators[Math.floor(Math.random() * refrigerators.length)];
+    const simulated = generateSimulatedReading(targetUnit, safetyRules, mode);
+    handleLogTemperature(simulated);
   };
 
   const handleAcknowledgeAlert = (alertId: string) => {
@@ -249,6 +267,7 @@ export default function App() {
               onUpdateRefrigerator={handleUpdateRefrigerator}
               onDeleteRefrigerator={handleDeleteRefrigerator}
               onLogTemperature={handleLogTemperature}
+              onSimulateSensor={handleSimulateSensor}
               onUpdateRule={handleUpdateRule}
               onResetRules={handleResetRules}
               onLogout={() => void handleLogout()}

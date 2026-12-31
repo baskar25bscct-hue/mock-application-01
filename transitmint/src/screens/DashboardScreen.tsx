@@ -14,6 +14,7 @@ import { RefrigeratorFormModal } from '../components/RefrigeratorFormModal';
 import { RefrigeratorDetailModal } from '../components/RefrigeratorDetailModal';
 import { LogTempModal } from '../components/LogTempModal';
 import { SafetyRulesModal } from '../components/SafetyRulesModal';
+import { SimulationScenario } from '../services/sensorSimulator';
 
 interface DashboardScreenProps {
   theme: AppTheme;
@@ -28,6 +29,7 @@ interface DashboardScreenProps {
   onUpdateRefrigerator: (unit: RefrigeratorUnit) => void;
   onDeleteRefrigerator: (unitId: string) => void;
   onLogTemperature: (log: TemperatureLog) => void;
+  onSimulateSensor: (mode: SimulationScenario | 'batch') => void;
   onUpdateRule: (ruleId: string, patch: Partial<FoodSafetyRule>) => void;
   onResetRules: () => void;
   onLogout: () => void;
@@ -53,6 +55,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onUpdateRefrigerator,
   onDeleteRefrigerator,
   onLogTemperature,
+  onSimulateSensor,
   onUpdateRule,
   onResetRules,
   onLogout,
@@ -127,6 +130,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign Out', style: 'destructive', onPress: onLogout },
     ]);
+  };
+
+  const openSimulatorMenu = () => {
+    if (refrigerators.length === 0) return;
+    Alert.alert(
+      'Simulate Sensor Reading',
+      'Generate mock telemetry to test charts, food safety rules, and alerts.',
+      [
+        { text: 'Random Reading', onPress: () => onSimulateSensor('auto') },
+        { text: 'Warning Spike', onPress: () => onSimulateSensor('warning') },
+        { text: 'Critical Excursion', onPress: () => onSimulateSensor('critical') },
+        { text: 'Batch (All Units)', onPress: () => onSimulateSensor('batch') },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
   };
 
   return (
@@ -247,6 +265,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: c.text }]}>Refrigerators</Text>
         <View style={styles.headerBtnGroup}>
+          <Pressable
+            onPress={openSimulatorMenu}
+            disabled={refrigerators.length === 0}
+            accessibilityLabel="Simulate sensor reading"
+            style={[
+              styles.logTempChip,
+              {
+                backgroundColor: c.accentSoft,
+                opacity: refrigerators.length === 0 ? 0.5 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="pulse-outline" size={14} color={c.accent} />
+            <Text style={[styles.logTempChipText, { color: c.accent }]}>Simulate</Text>
+          </Pressable>
           <Pressable
             onPress={() => openLogModal()}
             disabled={refrigerators.length === 0}
