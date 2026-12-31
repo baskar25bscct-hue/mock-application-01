@@ -15,9 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppTheme } from '../theme/theme';
 import {
   AuthSession,
+  RegistrationErrors,
   evaluatePasswordStrength,
+  getPasswordChecks,
   signIn,
   signUp,
+  validateRegistration,
 } from '../services/authService';
 
 type AuthMode = 'login' | 'signup';
@@ -39,13 +42,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<RegistrationErrors>({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const isSignUp = mode === 'signup';
   const strength = evaluatePasswordStrength(password);
+  const passwordChecks = getPasswordChecks(password);
 
   const strengthColor =
     strength.label === 'Strong'
@@ -57,19 +63,29 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setError('');
+    setFieldErrors({});
   };
 
   const handleSubmit = async () => {
     setError('');
-    if (isSignUp && password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
+    if (isSignUp) {
+      const validation = validateRegistration({
+        name,
+        email,
+        password,
+        confirmPassword,
+        acceptedTerms,
+      });
+      setFieldErrors(validation);
+      if (Object.keys(validation).length > 0) {
+        return;
+      }
     }
 
     setLoading(true);
     try {
       const session = isSignUp
-        ? await signUp({ name, email, password })
+        ? await signUp({ name, email, password, confirmPassword, acceptedTerms })
         : await signIn({ email, password });
       onAuthenticated(session);
     } catch (err) {
@@ -165,13 +181,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {isSignUp && (
               <View style={styles.field}>
                 <Text style={[styles.label, { color: c.textMuted }]}>FULL NAME</Text>
-                <View style={[styles.inputWrap, { backgroundColor: c.surfaceMuted, borderColor: c.border }]}>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    {
+                      backgroundColor: c.surfaceMuted,
+                      borderColor: fieldErrors.name ? c.danger : c.border,
+                    },
+                  ]}
+                >
                   <Ionicons name="person-outline" size={18} color={c.textMuted} />
                   <TextInput
                     value={name}
                     onChangeText={(v) => {
                       setName(v);
                       setError('');
+                      setFieldErrors((prev) => ({ ...prev, name: undefined }));
                     }}
                     placeholder="Alex Morgan"
                     placeholderTextColor={c.textMuted}
@@ -180,18 +205,30 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     style={[styles.input, { color: c.text }]}
                   />
                 </View>
+                {fieldErrors.name ? (
+                  <Text style={[styles.fieldError, { color: c.danger }]}>{fieldErrors.name}</Text>
+                ) : null}
               </View>
             )}
 
             <View style={styles.field}>
               <Text style={[styles.label, { color: c.textMuted }]}>EMAIL ADDRESS</Text>
-              <View style={[styles.inputWrap, { backgroundColor: c.surfaceMuted, borderColor: c.border }]}>
+              <View
+                style={[
+                  styles.inputWrap,
+                  {
+                    backgroundColor: c.surfaceMuted,
+                    borderColor: fieldErrors.email ? c.danger : c.border,
+                  },
+                ]}
+              >
                 <Ionicons name="mail-outline" size={18} color={c.textMuted} />
                 <TextInput
                   value={email}
                   onChangeText={(v) => {
                     setEmail(v);
                     setError('');
+                    setFieldErrors((prev) => ({ ...prev, email: undefined }));
                   }}
                   placeholder="you@example.com"
                   placeholderTextColor={c.textMuted}
@@ -202,19 +239,31 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   style={[styles.input, { color: c.text }]}
                 />
               </View>
+              {isSignUp && fieldErrors.email ? (
+                <Text style={[styles.fieldError, { color: c.danger }]}>{fieldErrors.email}</Text>
+              ) : null}
             </View>
 
             <View style={styles.field}>
               <Text style={[styles.label, { color: c.textMuted }]}>PASSWORD</Text>
-              <View style={[styles.inputWrap, { backgroundColor: c.surfaceMuted, borderColor: c.border }]}>
+              <View
+                style={[
+                  styles.inputWrap,
+                  {
+                    backgroundColor: c.surfaceMuted,
+                    borderColor: fieldErrors.password ? c.danger : c.border,
+                  },
+                ]}
+              >
                 <Ionicons name="lock-closed-outline" size={18} color={c.textMuted} />
                 <TextInput
                   value={password}
                   onChangeText={(v) => {
                     setPassword(v);
                     setError('');
+                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
                   }}
-                  placeholder={isSignUp ? 'Min. 8 chars, letters & numbers' : 'Enter your password'}
+                  placeholder={isSignUp ? 'Create a strong password' : 'Enter your password'}
                   placeholderTextColor={c.textMuted}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
@@ -229,53 +278,122 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   />
                 </Pressable>
               </View>
+              {isSignUp && fieldErrors.password ? (
+                <Text style={[styles.fieldError, { color: c.danger }]}>{fieldErrors.password}</Text>
+              ) : null}
 
               {isSignUp && password.length > 0 && (
-                <View style={styles.strengthRow}>
-                  <View style={[styles.strengthTrack, { backgroundColor: c.surfaceMuted }]}>
-                    <View
-                      style={[
-                        styles.strengthFill,
-                        {
-                          width: `${Math.max(1, strength.score) * 33.33}%`,
-                          backgroundColor: strengthColor,
-                        },
-                      ]}
-                    />
+                <>
+                  <View style={styles.strengthRow}>
+                    <View style={[styles.strengthTrack, { backgroundColor: c.surfaceMuted }]}>
+                      <View
+                        style={[
+                          styles.strengthFill,
+                          {
+                            width: `${Math.max(1, strength.score) * 33.33}%`,
+                            backgroundColor: strengthColor,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.strengthLabel, { color: strengthColor }]}>
+                      {strength.label}
+                    </Text>
                   </View>
-                  <Text style={[styles.strengthLabel, { color: strengthColor }]}>
-                    {strength.label}
-                  </Text>
-                </View>
+
+                  <View style={styles.checksGrid}>
+                    {[
+                      { ok: passwordChecks.minLength, label: '8+ characters' },
+                      {
+                        ok: passwordChecks.hasUpper && passwordChecks.hasLower,
+                        label: 'Upper & lowercase',
+                      },
+                      { ok: passwordChecks.hasNumber, label: 'Number (0–9)' },
+                      { ok: passwordChecks.hasSpecial, label: 'Symbol (!@#$)' },
+                    ].map((item) => (
+                      <View key={item.label} style={styles.checkItem}>
+                        <Ionicons
+                          name={item.ok ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={14}
+                          color={item.ok ? c.success : c.textMuted}
+                        />
+                        <Text
+                          style={[
+                            styles.checkText,
+                            { color: item.ok ? c.textSecondary : c.textMuted },
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </>
               )}
             </View>
 
             {isSignUp && (
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: c.textMuted }]}>CONFIRM PASSWORD</Text>
-                <View style={[styles.inputWrap, { backgroundColor: c.surfaceMuted, borderColor: c.border }]}>
-                  <Ionicons name="shield-checkmark-outline" size={18} color={c.textMuted} />
-                  <TextInput
-                    value={confirmPassword}
-                    onChangeText={(v) => {
-                      setConfirmPassword(v);
-                      setError('');
-                    }}
-                    placeholder="Re-enter your password"
-                    placeholderTextColor={c.textMuted}
-                    secureTextEntry={!showConfirm}
-                    autoCapitalize="none"
-                    style={[styles.input, { color: c.text }]}
-                  />
-                  <Pressable onPress={() => setShowConfirm((v) => !v)} hitSlop={8}>
-                    <Ionicons
-                      name={showConfirm ? 'eye-off-outline' : 'eye-outline'}
-                      size={19}
-                      color={c.textMuted}
+              <>
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: c.textMuted }]}>CONFIRM PASSWORD</Text>
+                  <View
+                    style={[
+                      styles.inputWrap,
+                      {
+                        backgroundColor: c.surfaceMuted,
+                        borderColor: fieldErrors.confirmPassword ? c.danger : c.border,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="shield-checkmark-outline" size={18} color={c.textMuted} />
+                    <TextInput
+                      value={confirmPassword}
+                      onChangeText={(v) => {
+                        setConfirmPassword(v);
+                        setError('');
+                        setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                      }}
+                      placeholder="Re-enter your password"
+                      placeholderTextColor={c.textMuted}
+                      secureTextEntry={!showConfirm}
+                      autoCapitalize="none"
+                      style={[styles.input, { color: c.text }]}
                     />
-                  </Pressable>
+                    <Pressable onPress={() => setShowConfirm((v) => !v)} hitSlop={8}>
+                      <Ionicons
+                        name={showConfirm ? 'eye-off-outline' : 'eye-outline'}
+                        size={19}
+                        color={c.textMuted}
+                      />
+                    </Pressable>
+                  </View>
+                  {fieldErrors.confirmPassword ? (
+                    <Text style={[styles.fieldError, { color: c.danger }]}>
+                      {fieldErrors.confirmPassword}
+                    </Text>
+                  ) : null}
                 </View>
-              </View>
+
+                <Pressable
+                  onPress={() => {
+                    setAcceptedTerms((prev) => !prev);
+                    setFieldErrors((prev) => ({ ...prev, terms: undefined }));
+                  }}
+                  style={styles.termsRow}
+                >
+                  <Ionicons
+                    name={acceptedTerms ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={acceptedTerms ? c.primary : fieldErrors.terms ? c.danger : c.textMuted}
+                  />
+                  <Text style={[styles.termsText, { color: c.textSecondary }]}>
+                    I agree to store my account credentials securely on this device using encrypted storage.
+                  </Text>
+                </Pressable>
+                {fieldErrors.terms ? (
+                  <Text style={[styles.fieldError, { color: c.danger }]}>{fieldErrors.terms}</Text>
+                ) : null}
+              </>
             )}
 
             {error ? (
@@ -442,6 +560,38 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     width: 44,
     textAlign: 'right',
+  },
+  fieldError: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  checksGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  checkItem: {
+    width: '47%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  checkText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 2,
+  },
+  termsText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
   },
   errorBox: {
     flexDirection: 'row',

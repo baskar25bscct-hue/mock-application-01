@@ -94,22 +94,100 @@ async function saveUsers(users: StoredUser[]): Promise<void> {
   await secureSet(USERS_KEY, JSON.stringify(users));
 }
 
+export interface RegistrationErrors {
+  name?: string;
+  email?: string;
+  password?: string;
+  confirmPassword?: string;
+  terms?: string;
+}
+
+export interface PasswordChecks {
+  minLength: boolean;
+  hasUpper: boolean;
+  hasLower: boolean;
+  hasNumber: boolean;
+  hasSpecial: boolean;
+}
+
+export function sanitizeText(input: string): string {
+  return input.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+}
+
+export function getPasswordChecks(password: string): PasswordChecks {
+  return {
+    minLength: password.length >= 8,
+    hasUpper: /[A-Z]/.test(password),
+    hasLower: /[a-z]/.test(password),
+    hasNumber: /\d/.test(password),
+    hasSpecial: /[^A-Za-z0-9\s]/.test(password),
+  };
+}
+
 export function validateEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim().toLowerCase());
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(sanitizeText(email).toLowerCase());
 }
 
 export function evaluatePasswordStrength(password: string): {
   score: 0 | 1 | 2 | 3;
   label: 'Weak' | 'Fair' | 'Strong';
 } {
-  let score = 0;
-  if (password.length >= 8) score += 1;
-  if (/[A-Za-z]/.test(password) && /\d/.test(password)) score += 1;
-  if (/[^A-Za-z0-9]/.test(password) || password.length >= 12) score += 1;
-
-  if (score <= 1) return { score: score as 0 | 1, label: 'Weak' };
-  if (score === 2) return { score: 2, label: 'Fair' };
+  const checks = getPasswordChecks(password);
+  const passed = Object.values(checks).filter(Boolean).length;
+  if (passed <= 2) return { score: 1, label: 'Weak' };
+  if (passed <= 4) return { score: 2, label: 'Fair' };
   return { score: 3, label: 'Strong' };
+}
+
+export function validateRegistration(params: {
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  acceptedTerms: boolean;
+}): RegistrationErrors {
+  const errors: RegistrationErrors = {};
+  const name = sanitizeText(params.name);
+  const email = sanitizeText(params.email).toLowerCase();
+  const password = params.password;
+
+  if (name.length < 2) {
+    errors.name = 'Full name must be at least 2 characters.';
+  } else if (name.length > 60) {
+    errors.name = 'Full name must be 60 characters or fewer.';
+  } else if (!/^[A-Za-z][A-Za-z\s'.-]*$/.test(name)) {
+    errors.name = 'Name can only contain letters, spaces, hyphens, or apostrophes.';
+  }
+
+  if (!email) {
+    errors.email = 'Email address is required.';
+  } else if (!validateEmail(email)) {
+    errors.email = 'Enter a valid email address (e.g. alex@company.com).';
+  }
+
+  const checks = getPasswordChecks(password);
+  const emailLocal = email.split('@')[0];
+  if (!password) {
+    errors.password = 'Password is required.';
+  } else if (password.length > 128) {
+    errors.password = 'Password must be 128 characters or fewer.';
+  } else if (!checks.minLength || !checks.hasUpper || !checks.hasLower || !checks.hasNumber || !checks.hasSpecial) {
+    errors.password = 'Password must meet all security requirements below.';
+  } else if (emailLocal && emailLocal.length >= 3 && password.toLowerCase().includes(emailLocal)) {
+    errors.password = 'Password should not contain your email username.';
+  }
+
+  if (!params.confirmPassword) {
+    errors.confirmPassword = 'Please confirm your password.';
+  } else if (password !== params.confirmPassword) {
+    errors.confirmPassword = 'Passwords do not match.';
+  }
+
+  if (!params.acceptedTerms) {
+    errors.terms = 'Please accept the security & privacy terms to continue.';
+  }
+
+  return errors;
 }
 
 export async function isOnboardingComplete(): Promise<boolean> {
@@ -139,19 +217,23 @@ export async function signUp(params: {
   name: string;
   email: string;
   password: string;
+  confirmPassword?: string;
+  acceptedTerms?: boolean;
 }): Promise<AuthSession> {
-  const name = params.name.trim();
-  const email = params.email.trim().toLowerCase();
+  const name = sanitizeText(params.name);
+  const email = sanitizeText(params.email).toLowerCase();
   const password = params.password;
 
-  if (name.length < 2) {
-    throw new Error('Please enter your full name.');
-  }
-  if (!validateEmail(email)) {
-    throw new Error('Please enter a valid email address.');
-  }
-  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-    throw new Error('Password must be at least 8 characters and include a letter and a number.');
+  const validationErrors = validateRegistration({
+    name,
+    email,
+    password,
+    confirmPassword: params.confirmPassword ?? password,
+    acceptedTerms: params.acceptedTerms ?? true,
+  });
+  const firstError = Object.values(validationErrors).find(Boolean);
+  if (firstError) {
+    throw new Error(firstError);
   }
 
   const users = await loadUsers();
