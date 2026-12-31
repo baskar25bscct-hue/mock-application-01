@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   FoodSafetyRule,
@@ -16,6 +16,7 @@ interface HistoryScreenProps {
   refrigerators: RefrigeratorUnit[];
   safetyRules: FoodSafetyRule[];
   onLogTemperature: (log: TemperatureLog) => void;
+  onExportPdf: (logs: TemperatureLog[], filterLabel: string) => Promise<void>;
 }
 
 const STATUS_FILTERS: { key: 'all' | UnitStatus; label: string }[] = [
@@ -45,6 +46,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   refrigerators,
   safetyRules,
   onLogTemperature,
+  onExportPdf,
 }) => {
   const c = theme.colors;
   const [query, setQuery] = useState('');
@@ -52,6 +54,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7d'>('all');
   const [logModalVisible, setLogModalVisible] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const todayIso = useMemo(() => getTodayIsoDate(), []);
 
@@ -105,26 +108,61 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     return { color: c.success, bg: c.successSoft, label: 'Optimal' };
   };
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const parts: string[] = [];
+      if (statusFilter !== 'all') parts.push(statusFilter.toUpperCase());
+      if (dateFilter === 'today') parts.push('Today');
+      if (dateFilter === '7d') parts.push('Last 7 Days');
+      if (unitFilter !== 'all') {
+        const u = refrigerators.find((r) => r.id === unitFilter);
+        if (u) parts.push(u.name);
+      }
+      await onExportPdf(filteredLogs, parts.length > 0 ? parts.join(' · ') : 'All Readings');
+    } catch {
+      Alert.alert('Export Failed', 'Could not generate the PDF report. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerCopy}>
           <Text style={[styles.title, { color: c.text }]}>Reading History</Text>
           <Text style={[styles.subtitle, { color: c.textMuted }]}>
             Previous temperature logs & food safety checks
           </Text>
         </View>
-        <Pressable
-          onPress={() => setLogModalVisible(true)}
-          disabled={refrigerators.length === 0}
-          style={[
-            styles.addBtn,
-            { backgroundColor: c.primary, opacity: refrigerators.length === 0 ? 0.5 : 1 },
-          ]}
-          accessibilityLabel="Record temperature"
-        >
-          <Ionicons name="add" size={20} color="#FFFFFF" />
-        </Pressable>
+        <View style={styles.headerBtns}>
+          <Pressable
+            onPress={() => void handleExport()}
+            disabled={exporting}
+            style={[
+              styles.pdfBtn,
+              { backgroundColor: c.primarySoft, opacity: exporting ? 0.6 : 1 },
+            ]}
+            accessibilityLabel="Export PDF report"
+          >
+            <Ionicons name="document-text-outline" size={16} color={c.primary} />
+            <Text style={[styles.pdfBtnText, { color: c.primary }]}>
+              {exporting ? '...' : 'PDF'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setLogModalVisible(true)}
+            disabled={refrigerators.length === 0}
+            style={[
+              styles.addBtn,
+              { backgroundColor: c.primary, opacity: refrigerators.length === 0 ? 0.5 : 1 },
+            ]}
+            accessibilityLabel="Record temperature"
+          >
+            <Ionicons name="add" size={20} color="#FFFFFF" />
+          </Pressable>
+        </View>
       </View>
 
       {/* Search */}
@@ -334,6 +372,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 4,
+    gap: 10,
+  },
+  headerCopy: {
+    flex: 1,
+  },
+  headerBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pdfBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    height: 40,
+    borderRadius: 14,
+  },
+  pdfBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   title: {
     fontSize: 26,

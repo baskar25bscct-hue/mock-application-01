@@ -31,6 +31,7 @@ import {
   INITIAL_ACTIVITY_EVENTS,
   createActivityEvent,
 } from './src/services/activityLog';
+import { exportTemperatureReportPdf } from './src/services/pdfReportService';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -326,6 +327,24 @@ export default function App() {
     );
   };
 
+  const handleExportPdf = async (logs: TemperatureLog[], filterLabel: string) => {
+    const result = await exportTemperatureReportPdf({
+      operatorName: session?.name ?? 'TransitMint Operator',
+      refrigerators,
+      tempLogs: logs,
+      alerts,
+      filterLabel,
+    });
+    recordActivity(
+      'system',
+      'PDF Report Generated',
+      `Exported ${logs.length} readings (${filterLabel}).`
+    );
+    if (!result.shared) {
+      Alert.alert('PDF Saved', `Report created at:\n${result.uri}`);
+    }
+  };
+
   const handleLogout = async () => {
     const actor = session?.name ?? 'User';
     await signOut();
@@ -413,6 +432,7 @@ export default function App() {
               refrigerators={refrigerators}
               safetyRules={safetyRules}
               onLogTemperature={handleLogTemperature}
+              onExportPdf={handleExportPdf}
             />
           )}
         </View>
