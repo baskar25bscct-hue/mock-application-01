@@ -17,6 +17,7 @@ interface HistoryScreenProps {
   safetyRules: FoodSafetyRule[];
   onLogTemperature: (log: TemperatureLog) => void;
   onExportPdf: (logs: TemperatureLog[], filterLabel: string) => Promise<void>;
+  onExportExcel: (logs: TemperatureLog[], filterLabel: string) => Promise<void>;
 }
 
 const STATUS_FILTERS: { key: 'all' | UnitStatus; label: string }[] = [
@@ -47,6 +48,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   safetyRules,
   onLogTemperature,
   onExportPdf,
+  onExportExcel,
 }) => {
   const c = theme.colors;
   const [query, setQuery] = useState('');
@@ -54,7 +56,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7d'>('all');
   const [logModalVisible, setLogModalVisible] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'pdf' | 'xlsx' | null>(null);
 
   const todayIso = useMemo(() => getTodayIsoDate(), []);
 
@@ -108,22 +110,34 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     return { color: c.success, bg: c.successSoft, label: 'Optimal' };
   };
 
-  const handleExport = async () => {
-    setExporting(true);
+  const getFilterLabel = () => {
+    const parts: string[] = [];
+    if (statusFilter !== 'all') parts.push(statusFilter.toUpperCase());
+    if (dateFilter === 'today') parts.push('Today');
+    if (dateFilter === '7d') parts.push('Last 7 Days');
+    if (unitFilter !== 'all') {
+      const u = refrigerators.find((r) => r.id === unitFilter);
+      if (u) parts.push(u.name);
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'All Readings';
+  };
+
+  const handleExport = async (kind: 'pdf' | 'xlsx') => {
+    setExporting(kind);
     try {
-      const parts: string[] = [];
-      if (statusFilter !== 'all') parts.push(statusFilter.toUpperCase());
-      if (dateFilter === 'today') parts.push('Today');
-      if (dateFilter === '7d') parts.push('Last 7 Days');
-      if (unitFilter !== 'all') {
-        const u = refrigerators.find((r) => r.id === unitFilter);
-        if (u) parts.push(u.name);
+      const label = getFilterLabel();
+      if (kind === 'pdf') {
+        await onExportPdf(filteredLogs, label);
+      } else {
+        await onExportExcel(filteredLogs, label);
       }
-      await onExportPdf(filteredLogs, parts.length > 0 ? parts.join(' · ') : 'All Readings');
     } catch {
-      Alert.alert('Export Failed', 'Could not generate the PDF report. Please try again.');
+      Alert.alert(
+        'Export Failed',
+        `Could not generate the ${kind === 'pdf' ? 'PDF' : 'Excel'} report. Please try again.`
+      );
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
@@ -138,17 +152,31 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </View>
         <View style={styles.headerBtns}>
           <Pressable
-            onPress={() => void handleExport()}
-            disabled={exporting}
+            onPress={() => void handleExport('pdf')}
+            disabled={exporting !== null}
             style={[
               styles.pdfBtn,
-              { backgroundColor: c.primarySoft, opacity: exporting ? 0.6 : 1 },
+              { backgroundColor: c.primarySoft, opacity: exporting !== null ? 0.6 : 1 },
             ]}
             accessibilityLabel="Export PDF report"
           >
-            <Ionicons name="document-text-outline" size={16} color={c.primary} />
+            <Ionicons name="document-text-outline" size={15} color={c.primary} />
             <Text style={[styles.pdfBtnText, { color: c.primary }]}>
-              {exporting ? '...' : 'PDF'}
+              {exporting === 'pdf' ? '...' : 'PDF'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void handleExport('xlsx')}
+            disabled={exporting !== null}
+            style={[
+              styles.pdfBtn,
+              { backgroundColor: c.successSoft, opacity: exporting !== null ? 0.6 : 1 },
+            ]}
+            accessibilityLabel="Export Excel spreadsheet"
+          >
+            <Ionicons name="grid-outline" size={15} color={c.success} />
+            <Text style={[styles.pdfBtnText, { color: c.success }]}>
+              {exporting === 'xlsx' ? '...' : 'XLSX'}
             </Text>
           </Pressable>
           <Pressable

@@ -32,6 +32,7 @@ import {
   createActivityEvent,
 } from './src/services/activityLog';
 import { exportTemperatureReportPdf } from './src/services/pdfReportService';
+import { exportTemperatureRecordsExcel } from './src/services/excelReportService';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -345,6 +346,24 @@ export default function App() {
     }
   };
 
+  const handleExportExcel = async (logs: TemperatureLog[], filterLabel: string) => {
+    const result = await exportTemperatureRecordsExcel({
+      operatorName: session?.name ?? 'TransitMint Operator',
+      refrigerators,
+      tempLogs: logs,
+      alerts,
+      filterLabel,
+    });
+    recordActivity(
+      'system',
+      'Excel Spreadsheet Exported',
+      `Exported ${logs.length} readings to .xlsx (${filterLabel}).`
+    );
+    if (!result.shared) {
+      Alert.alert('Excel Saved', `Spreadsheet created at:\n${result.uri}`);
+    }
+  };
+
   const handleLogout = async () => {
     const actor = session?.name ?? 'User';
     await signOut();
@@ -433,6 +452,7 @@ export default function App() {
               safetyRules={safetyRules}
               onLogTemperature={handleLogTemperature}
               onExportPdf={handleExportPdf}
+              onExportExcel={handleExportExcel}
             />
           )}
         </View>
