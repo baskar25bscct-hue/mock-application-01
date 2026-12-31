@@ -36,7 +36,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [passes, setPasses] = useState<TransitPass[]>(INITIAL_PASSES);
   const [trips, setTrips] = useState<TripLog[]>(INITIAL_TRIPS);
-  const [refrigerators] = useState<RefrigeratorUnit[]>(INITIAL_REFRIGERATORS);
+  const [refrigerators, setRefrigerators] = useState<RefrigeratorUnit[]>(INITIAL_REFRIGERATORS);
   const [alerts, setAlerts] = useState<TempAlert[]>(INITIAL_ALERTS);
   const [showAddTrip, setShowAddTrip] = useState(false);
 
@@ -46,6 +46,21 @@ export default function App() {
     setAlerts((prev) =>
       prev.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a))
     );
+  };
+
+  const handleAddRefrigerator = (unit: RefrigeratorUnit) => {
+    setRefrigerators((prev) => [unit, ...prev]);
+  };
+
+  const handleUpdateRefrigerator = (updated: RefrigeratorUnit) => {
+    setRefrigerators((prev) =>
+      prev.map((u) => (u.id === updated.id ? updated : u))
+    );
+  };
+
+  const handleDeleteRefrigerator = (unitId: string) => {
+    setRefrigerators((prev) => prev.filter((u) => u.id !== unitId));
+    setAlerts((prev) => prev.filter((a) => a.unitId !== unitId));
   };
 
   const handleToggleTheme = () => {
@@ -149,6 +164,9 @@ export default function App() {
               alerts={alerts}
               onToggleTheme={handleToggleTheme}
               onAcknowledgeAlert={handleAcknowledgeAlert}
+              onAddRefrigerator={handleAddRefrigerator}
+              onUpdateRefrigerator={handleUpdateRefrigerator}
+              onDeleteRefrigerator={handleDeleteRefrigerator}
               onLogout={() => void handleLogout()}
             />
           )}

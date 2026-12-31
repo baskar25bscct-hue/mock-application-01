@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { RefrigeratorUnit, TempAlert, UnitStatus } from '../models/coldChain';
 import { AppTheme } from '../theme/theme';
 import { TempSparkline } from '../components/TempSparkline';
+import { RefrigeratorFormModal } from '../components/RefrigeratorFormModal';
+import { RefrigeratorDetailModal } from '../components/RefrigeratorDetailModal';
 
 interface DashboardScreenProps {
   theme: AppTheme;
@@ -12,6 +14,9 @@ interface DashboardScreenProps {
   alerts: TempAlert[];
   onToggleTheme: () => void;
   onAcknowledgeAlert: (alertId: string) => void;
+  onAddRefrigerator: (unit: RefrigeratorUnit) => void;
+  onUpdateRefrigerator: (unit: RefrigeratorUnit) => void;
+  onDeleteRefrigerator: (unitId: string) => void;
   onLogout: () => void;
 }
 
@@ -29,11 +34,35 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   alerts,
   onToggleTheme,
   onAcknowledgeAlert,
+  onAddRefrigerator,
+  onUpdateRefrigerator,
+  onDeleteRefrigerator,
   onLogout,
 }) => {
   const c = theme.colors;
   const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
+  const [selectedUnit, setSelectedUnit] = useState<RefrigeratorUnit | null>(null);
+  const [formVisible, setFormVisible] = useState(false);
+  const [editingUnit, setEditingUnit] = useState<RefrigeratorUnit | null>(null);
   const firstName = userName?.trim().split(' ')[0] || 'Operator';
+
+  const openAddModal = () => {
+    setEditingUnit(null);
+    setFormVisible(true);
+  };
+
+  const openEditModal = (unit: RefrigeratorUnit) => {
+    setEditingUnit(unit);
+    setFormVisible(true);
+  };
+
+  const handleSaveUnit = (unit: RefrigeratorUnit, isEdit: boolean) => {
+    if (isEdit) {
+      onUpdateRefrigerator(unit);
+    } else {
+      onAddRefrigerator(unit);
+    }
+  };
 
   const activeAlerts = alerts.filter((a) => !a.acknowledged);
   const criticalCount = activeAlerts.filter((a) => a.severity === 'critical').length;
@@ -184,9 +213,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* Refrigerators Section */}
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: c.text }]}>Refrigerators</Text>
-        <Text style={[styles.sectionCount, { color: c.textMuted }]}>
-          {filteredUnits.length} shown
-        </Text>
+        <Pressable
+          onPress={openAddModal}
+          style={[styles.addUnitBtn, { backgroundColor: c.primary }]}
+        >
+          <Ionicons name="add" size={16} color="#FFFFFF" />
+          <Text style={styles.addUnitText}>Add Unit</Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -225,13 +258,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         {filteredUnits.map((unit) => {
           const st = getStatusStyle(unit.status);
           return (
-            <View
+            <Pressable
               key={unit.id}
-              style={[
+              onPress={() => setSelectedUnit(unit)}
+              style={({ pressed }) => [
                 styles.unitCard,
                 {
                   backgroundColor: c.surface,
                   borderColor: unit.status === 'critical' ? c.danger : c.border,
+                  opacity: pressed ? 0.92 : 1,
                 },
               ]}
             >
@@ -290,9 +325,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   {unit.lastUpdated}
                 </Text>
               </View>
-            </View>
+            </Pressable>
           );
         })}
+
+        {filteredUnits.length === 0 && (
+          <View style={[styles.emptyCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Ionicons name="snow-outline" size={30} color={c.textMuted} />
+            <Text style={[styles.emptyTitle, { color: c.text }]}>No refrigerators found</Text>
+            <Text style={[styles.emptySub, { color: c.textMuted }]}>
+              Tap "+ Add Unit" to register a refrigerator or change your filter.
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Alerts Feed */}
@@ -354,6 +399,23 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           );
         })}
       </View>
+
+      <RefrigeratorDetailModal
+        unit={selectedUnit}
+        alerts={alerts}
+        theme={theme}
+        onClose={() => setSelectedUnit(null)}
+        onEdit={openEditModal}
+        onDelete={onDeleteRefrigerator}
+      />
+
+      <RefrigeratorFormModal
+        visible={formVisible}
+        theme={theme}
+        initialUnit={editingUnit}
+        onClose={() => setFormVisible(false)}
+        onSave={handleSaveUnit}
+      />
     </ScrollView>
   );
 };
@@ -452,6 +514,34 @@ const styles = StyleSheet.create({
   sectionCount: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  addUnitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  addUnitText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  emptySub: {
+    fontSize: 12,
+    textAlign: 'center',
   },
   filterRow: {
     gap: 8,
