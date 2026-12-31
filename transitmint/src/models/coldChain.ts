@@ -59,3 +59,21 @@ export interface SafetyClassification {
   reason: string;
   recommendedAction: string;
 }
+
+export type ActivityCategory =
+  | 'auth'
+  | 'unit'
+  | 'temperature'
+  | 'alert'
+  | 'rule'
+  | 'system';
+
+export interface ActivityEvent {
+  id: string;
+  category: ActivityCategory;
+  title: string;
+  description: string;
+  actor: string;
+  timestamp: string;
+  severity: 'info' | 'warning' | 'critical';
+}

@@ -19,7 +19,7 @@ const TABS: {
 }[] = [
   { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
   { key: 'planner', label: 'Analytics', icon: 'bar-chart-outline', activeIcon: 'bar-chart' },
-  { key: 'passes', label: 'Passes', icon: 'wallet-outline', activeIcon: 'wallet' },
+  { key: 'passes', label: 'Activity', icon: 'list-outline', activeIcon: 'list' },
   { key: 'history', label: 'History', icon: 'time-outline', activeIcon: 'time' },
 ];
 

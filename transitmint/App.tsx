@@ -7,6 +7,8 @@ import { INITIAL_PASSES, INITIAL_TRIPS } from './src/data/mockData';
 import { INITIAL_ALERTS, INITIAL_REFRIGERATORS, INITIAL_TEMP_LOGS } from './src/data/coldChainData';
 import { TabKey, TransitPass, TripLog } from './src/models/transit';
 import {
+  ActivityCategory,
+  ActivityEvent,
   FoodSafetyRule,
   RefrigeratorUnit,
   TempAlert,
@@ -25,11 +27,15 @@ import {
   initializeNotifications,
   sendTemperatureAlertNotification,
 } from './src/services/notificationService';
+import {
+  INITIAL_ACTIVITY_EVENTS,
+  createActivityEvent,
+} from './src/services/activityLog';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { AnalyticsScreen } from './src/screens/AnalyticsScreen';
-import { PassesScreen } from './src/screens/PassesScreen';
+import { ActivityScreen } from './src/screens/ActivityScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
@@ -58,10 +64,28 @@ export default function App() {
   const [alerts, setAlerts] = useState<TempAlert[]>(INITIAL_ALERTS);
   const [tempLogs, setTempLogs] = useState<TemperatureLog[]>(INITIAL_TEMP_LOGS);
   const [safetyRules, setSafetyRules] = useState<FoodSafetyRule[]>(DEFAULT_SAFETY_RULES);
+  const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>(INITIAL_ACTIVITY_EVENTS);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [showAddTrip, setShowAddTrip] = useState(false);
 
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
+
+  const recordActivity = (
+    category: ActivityCategory,
+    title: string,
+    description: string,
+    severity: ActivityEvent['severity'] = 'info',
+    actorOverride?: string
+  ) => {
+    const evt = createActivityEvent({
+      category,
+      title,
+      description,
+      actor: actorOverride ?? session?.name ?? 'System',
+      severity,
+    });
+    setActivityEvents((prev) => [evt, ...prev]);
+  };
 
   useEffect(() => {
     if (stage !== 'main') return;
@@ -77,11 +101,14 @@ export default function App() {
   const handleToggleNotifications = async () => {
     if (notificationsEnabled) {
       setNotificationsEnabled(false);
+      recordActivity('system', 'Alert Notifications Disabled', 'Mobile push alerts turned off by user.');
       return;
     }
     const granted = await initializeNotifications();
     setNotificationsEnabled(granted);
-    if (!granted) {
+    if (granted) {
+      recordActivity('system', 'Alert Notifications Enabled', 'High-priority cold-chain alerts active.');
+    } else {
       Alert.alert(
         'Notifications Disabled',
         'Enable notification permissions in Android Settings to receive critical temperature alerts.'
@@ -109,8 +136,16 @@ export default function App() {
 
   const handleUpdateRule = (ruleId: string, patch: Partial<FoodSafetyRule>) => {
     setSafetyRules((prev) => {
+      const target = prev.find((r) => r.id === ruleId);
       const next = prev.map((r) => (r.id === ruleId ? { ...r, ...patch } : r));
       reclassifyAll(next);
+      if (target) {
+        recordActivity(
+          'rule',
+          'Food Safety Rule Updated',
+          `Modified "${target.name}" and re-classified all refrigerator readings.`
+        );
+      }
       return next;
     });
   };
@@ -118,6 +153,7 @@ export default function App() {
   const handleResetRules = () => {
     setSafetyRules(DEFAULT_SAFETY_RULES);
     reclassifyAll(DEFAULT_SAFETY_RULES);
+    recordActivity('rule', 'Food Safety Rules Reset', 'Restored default HACCP thresholds.');
   };
 
   const handleSimulateSensor = (mode: SimulationScenario | 'batch') => {
@@ -125,38 +161,82 @@ export default function App() {
     if (mode === 'batch') {
       const batch = generateBatchReadings(refrigerators, safetyRules, 1);
       batch.forEach((reading) => handleLogTemperature(reading));
+      recordActivity(
+        'system',
+        'Sensor Simulation Batch',
+        `Generated ${batch.length} test readings across all refrigerators.`
+      );
       return;
     }
     const targetUnit =
       refrigerators[Math.floor(Math.random() * refrigerators.length)];
     const simulated = generateSimulatedReading(targetUnit, safetyRules, mode);
     handleLogTemperature(simulated);
+    recordActivity(
+      'system',
+      'Simulated Sensor Reading',
+      `Triggered ${mode} telemetry test for ${targetUnit.name} (${simulated.tempC.toFixed(1)}°C).`,
+      simulated.status === 'critical' ? 'critical' : simulated.status === 'warning' ? 'warning' : 'info'
+    );
   };
 
   const handleAcknowledgeAlert = (alertId: string) => {
+    const target = alerts.find((a) => a.id === alertId);
     setAlerts((prev) =>
       prev.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a))
     );
+    if (target) {
+      recordActivity(
+        'alert',
+        'Alert Acknowledged',
+        `Acknowledged "${target.title}" for ${target.unitName}.`
+      );
+    }
   };
 
   const handleAddRefrigerator = (unit: RefrigeratorUnit) => {
     setRefrigerators((prev) => [unit, ...prev]);
+    recordActivity(
+      'unit',
+      'Refrigerator Added',
+      `Added ${unit.name} (${unit.type}) at ${unit.location}.`
+    );
   };
 
   const handleUpdateRefrigerator = (updated: RefrigeratorUnit) => {
     setRefrigerators((prev) =>
       prev.map((u) => (u.id === updated.id ? updated : u))
     );
+    recordActivity(
+      'unit',
+      'Refrigerator Updated',
+      `Updated settings for ${updated.name} (target ${updated.targetMinC}°C–${updated.targetMaxC}°C).`
+    );
   };
 
   const handleDeleteRefrigerator = (unitId: string) => {
+    const target = refrigerators.find((u) => u.id === unitId);
     setRefrigerators((prev) => prev.filter((u) => u.id !== unitId));
     setAlerts((prev) => prev.filter((a) => a.unitId !== unitId));
     setTempLogs((prev) => prev.filter((l) => l.unitId !== unitId));
+    if (target) {
+      recordActivity(
+        'unit',
+        'Refrigerator Deleted',
+        `Removed ${target.name} and its linked alerts/logs.`,
+        'warning'
+      );
+    }
   };
 
   const handleLogTemperature = (log: TemperatureLog) => {
     setTempLogs((prev) => [log, ...prev]);
+    recordActivity(
+      'temperature',
+      'Temperature Recorded',
+      `${log.unitName}: ${log.tempC.toFixed(1)}°C (${log.dateLabel} ${log.timeLabel}).`,
+      log.status === 'critical' ? 'critical' : log.status === 'warning' ? 'warning' : 'info'
+    );
     setRefrigerators((prev) =>
       prev.map((u) =>
         u.id === log.unitId
@@ -237,12 +317,21 @@ export default function App() {
     setSession(nextSession);
     setActiveTab('home');
     setStage('main');
+    recordActivity(
+      'auth',
+      'User Signed In',
+      `${nextSession.email} authenticated via encrypted session.`,
+      'info',
+      nextSession.name
+    );
   };
 
   const handleLogout = async () => {
+    const actor = session?.name ?? 'User';
     await signOut();
     setSession(null);
     setStage('auth');
+    recordActivity('auth', 'User Signed Out', 'Encrypted session token cleared.', 'info', actor);
   };
 
   if (stage === 'splash') {
@@ -315,11 +404,7 @@ export default function App() {
             />
           )}
           {activeTab === 'passes' && (
-            <PassesScreen
-              theme={theme}
-              passes={passes}
-              onToggleAutoRenew={handleToggleAutoRenew}
-            />
+            <ActivityScreen theme={theme} events={activityEvents} />
           )}
           {activeTab === 'history' && (
             <HistoryScreen
