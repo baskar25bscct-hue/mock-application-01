@@ -272,18 +272,45 @@ export default function App() {
   };
 
   const handleUpdateRefrigerator = (updated: RefrigeratorUnit) => {
-    if (!canManageUnits) {
-      denyAdminAction('edit refrigerators');
-      return;
-    }
-    setRefrigerators((prev) =>
-      prev.map((u) => (u.id === updated.id ? updated : u))
+    const classified = classifyTemperatureReading(
+      updated.currentTempC,
+      updated,
+      safetyRules
     );
-    void apiUpdateRefrigerator(updated).catch(() => undefined);
+    const normalized: RefrigeratorUnit = {
+      ...updated,
+      status: classified.status,
+      lastUpdated: 'Just now',
+    };
+
+    setRefrigerators((prev) =>
+      prev.map((u) => (u.id === normalized.id ? normalized : u))
+    );
+    // Propagate unit name & re-classified status to existing logs and alerts.
+    setTempLogs((prev) =>
+      prev.map((log) => {
+        if (log.unitId !== normalized.id) return log;
+        const cls = classifyTemperatureReading(log.tempC, normalized, safetyRules);
+        return {
+          ...log,
+          unitName: normalized.name,
+          status: cls.status,
+          classificationReason: cls.reason,
+        };
+      })
+    );
+    setAlerts((prev) =>
+      prev.map((alert) =>
+        alert.unitId === normalized.id
+          ? { ...alert, unitName: normalized.name }
+          : alert
+      )
+    );
+    void apiUpdateRefrigerator(normalized).catch(() => undefined);
     recordActivity(
       'unit',
       'Refrigerator Updated',
-      `Updated settings for ${updated.name} (target ${updated.targetMinC}°C–${updated.targetMaxC}°C).`
+      `Updated ${normalized.name} (${normalized.currentTempC.toFixed(1)}°C, target ${normalized.targetMinC}°C–${normalized.targetMaxC}°C).`
     );
   };
 

@@ -88,13 +88,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | RefrigeratorUnit['type']>('all');
   const [doorOpenOnly, setDoorOpenOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedUnit, setSelectedUnit] = useState<RefrigeratorUnit | null>(null);
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [formVisible, setFormVisible] = useState(false);
   const [editingUnit, setEditingUnit] = useState<RefrigeratorUnit | null>(null);
   const [logModalVisible, setLogModalVisible] = useState(false);
   const [logUnitId, setLogUnitId] = useState<string | null>(null);
   const [rulesVisible, setRulesVisible] = useState(false);
   const firstName = userName?.trim().split(' ')[0] || 'Operator';
+  const selectedUnit = selectedUnitId
+    ? refrigerators.find((u) => u.id === selectedUnitId) ?? null
+    : null;
 
   const openAddModal = () => {
     setEditingUnit(null);
@@ -534,7 +537,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           return (
             <Pressable
               key={unit.id}
-              onPress={() => setSelectedUnit(unit)}
+              onPress={() => setSelectedUnitId(unit.id)}
               style={({ pressed }) => [
                 styles.unitCard,
                 {
@@ -598,6 +601,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 <Text style={[styles.updatedText, { color: c.textMuted }]}>
                   {unit.lastUpdated}
                 </Text>
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    openEditModal(unit);
+                  }}
+                  hitSlop={6}
+                  accessibilityLabel={`Edit ${unit.name}`}
+                  style={[styles.cardEditBtn, { backgroundColor: c.primarySoft }]}
+                >
+                  <Ionicons name="create-outline" size={14} color={c.primary} />
+                  <Text style={[styles.cardEditText, { color: c.primary }]}>Edit</Text>
+                </Pressable>
               </View>
             </Pressable>
           );
@@ -729,7 +744,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         alerts={alerts}
         theme={theme}
         canManageUnits={canManageUnits}
-        onClose={() => setSelectedUnit(null)}
+        onClose={() => setSelectedUnitId(null)}
         onEdit={openEditModal}
         onLogTemp={openLogModal}
         onDelete={onDeleteRefrigerator}
@@ -738,6 +753,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       <RefrigeratorFormModal
         visible={formVisible}
         theme={theme}
+        safetyRules={safetyRules}
         initialUnit={editingUnit}
         onClose={() => setFormVisible(false)}
         onSave={handleSaveUnit}
@@ -1093,6 +1109,18 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     fontSize: 11,
     fontWeight: '500',
+  },
+  cardEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  cardEditText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   alertsList: {
     gap: 10,

@@ -11,12 +11,14 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RefrigeratorUnit, UnitStatus } from '../models/coldChain';
+import { FoodSafetyRule, RefrigeratorUnit } from '../models/coldChain';
+import { classifyTemperatureReading } from '../services/safetyRules';
 import { AppTheme } from '../theme/theme';
 
 interface RefrigeratorFormModalProps {
   visible: boolean;
   theme: AppTheme;
+  safetyRules: FoodSafetyRule[];
   initialUnit?: RefrigeratorUnit | null;
   onClose: () => void;
   onSave: (unit: RefrigeratorUnit, isEdit: boolean) => void;
@@ -29,22 +31,10 @@ const UNIT_TYPES: RefrigeratorUnit['type'][] = [
   'Cold Storage',
 ];
 
-function computeStatus(
-  currentTempC: number,
-  targetMinC: number,
-  targetMaxC: number,
-  doorOpen: boolean
-): UnitStatus {
-  const highDiff = currentTempC - targetMaxC;
-  const lowDiff = targetMinC - currentTempC;
-  if (highDiff >= 3 || lowDiff >= 3) return 'critical';
-  if (highDiff > 0 || lowDiff > 0 || doorOpen) return 'warning';
-  return 'optimal';
-}
-
 export const RefrigeratorFormModal: React.FC<RefrigeratorFormModalProps> = ({
   visible,
   theme,
+  safetyRules,
   initialUnit,
   onClose,
   onSave,
@@ -115,12 +105,11 @@ export const RefrigeratorFormModal: React.FC<RefrigeratorFormModalProps> = ({
       return;
     }
 
-    const status = computeStatus(cur, min, max, doorOpen);
     const nextHistory = initialUnit
       ? [...initialUnit.historyC.slice(-6), cur]
       : [cur - 0.3, cur - 0.1, cur + 0.2, cur + 0.1, cur - 0.1, cur, cur];
 
-    const savedUnit: RefrigeratorUnit = {
+    const draftUnit: RefrigeratorUnit = {
       id: initialUnit?.id ?? `ref-${Date.now()}`,
       name: trimmedName,
       location: trimmedLoc,
@@ -131,8 +120,14 @@ export const RefrigeratorFormModal: React.FC<RefrigeratorFormModalProps> = ({
       humidityPct: hum,
       doorOpen,
       lastUpdated: 'Just now',
-      status,
+      status: 'optimal',
       historyC: nextHistory,
+    };
+
+    const classification = classifyTemperatureReading(cur, draftUnit, safetyRules);
+    const savedUnit: RefrigeratorUnit = {
+      ...draftUnit,
+      status: classification.status,
     };
 
     onSave(savedUnit, isEdit);

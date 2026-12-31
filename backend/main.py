@@ -162,6 +162,15 @@ def update_refrigerator(unit_id: str, payload: RefrigeratorPayload) -> dict:
         )
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Refrigerator not found")
+        # Keep unit name consistent across linked logs and alerts
+        conn.execute(
+            "UPDATE temperature_logs SET unitName=? WHERE unitId=?",
+            (payload.name, unit_id),
+        )
+        conn.execute(
+            "UPDATE alerts SET unitName=? WHERE unitId=?",
+            (payload.name, unit_id),
+        )
         conn.commit()
     return payload.model_dump()
 

@@ -187,23 +187,23 @@ export const RefrigeratorDetailModal: React.FC<RefrigeratorDetailModalProps> = (
               <Text style={[styles.logBtnText, { color: c.primary }]}>Record Temperature</Text>
             </Pressable>
 
-            {canManageUnits ? (
-              <View style={styles.actionsRow}>
-                <Pressable
-                  onPress={() => {
-                    const target = unit;
-                    onClose();
-                    onEdit(target);
-                  }}
-                  style={({ pressed }) => [
-                    styles.editBtn,
-                    { backgroundColor: c.primary, opacity: pressed ? 0.9 : 1 },
-                  ]}
-                >
-                  <Ionicons name="create-outline" size={18} color="#FFFFFF" />
-                  <Text style={styles.editText}>Edit Unit</Text>
-                </Pressable>
+            <View style={styles.actionsRow}>
+              <Pressable
+                onPress={() => {
+                  const target = unit;
+                  onClose();
+                  onEdit(target);
+                }}
+                style={({ pressed }) => [
+                  styles.editBtn,
+                  { backgroundColor: c.primary, opacity: pressed ? 0.9 : 1 },
+                ]}
+              >
+                <Ionicons name="create-outline" size={18} color="#FFFFFF" />
+                <Text style={styles.editText}>Edit Unit</Text>
+              </Pressable>
 
+              {canManageUnits && (
                 <Pressable
                   onPress={confirmDelete}
                   style={({ pressed }) => [
@@ -218,12 +218,8 @@ export const RefrigeratorDetailModal: React.FC<RefrigeratorDetailModalProps> = (
                   <Ionicons name="trash-outline" size={18} color={c.danger} />
                   <Text style={[styles.deleteText, { color: c.danger }]}>Delete</Text>
                 </Pressable>
-              </View>
-            ) : (
-              <Text style={[styles.emptyAlerts, { color: c.textMuted }]}>
-                Administrator permission required to edit or delete this unit.
-              </Text>
-            )}
+              )}
+            </View>
           </ScrollView>
         </View>
       </View>
