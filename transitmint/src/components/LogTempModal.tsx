@@ -11,9 +11,10 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FoodSafetyRule, RefrigeratorUnit, TemperatureLog } from '../models/coldChain';
+import { FoodSafetyRule, RefrigeratorUnit, SafetyClassification, TemperatureLog } from '../models/coldChain';
 import { classifyTemperatureReading } from '../services/safetyRules';
 import { AppTheme } from '../theme/theme';
+import { UnsafeTempWarningModal } from './UnsafeTempWarningModal';
 
 interface LogTempModalProps {
   visible: boolean;
@@ -56,6 +57,10 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
   const [timeText, setTimeText] = useState(getNowTimeString());
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const [pendingWarning, setPendingWarning] = useState<{
+    log: TemperatureLog;
+    classification: SafetyClassification;
+  } | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -67,6 +72,7 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
     setTimeText(getNowTimeString());
     setNote('');
     setError('');
+    setPendingWarning(null);
   }, [defaultUnitId, refrigerators, visible]);
 
   const selectedUnit = refrigerators.find((u) => u.id === unitId);
@@ -114,7 +120,7 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
     const classification = classifyTemperatureReading(tempC, selectedUnit, safetyRules);
     const cleanedNote = note.replace(/[\u0000-\u001F\u007F]/g, '').trim();
 
-    onSave({
+    const newLog: TemperatureLog = {
       id: `log-${Date.now()}`,
       unitId: selectedUnit.id,
       unitName: selectedUnit.name,
@@ -125,7 +131,21 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
       note: cleanedNote || 'Routine manual reading',
       status: classification.status,
       classificationReason: classification.reason,
-    });
+    };
+
+    if (classification.status === 'warning' || classification.status === 'critical') {
+      setPendingWarning({ log: newLog, classification });
+      return;
+    }
+
+    onSave(newLog);
+    onClose();
+  };
+
+  const handleConfirmUnsafe = () => {
+    if (!pendingWarning) return;
+    onSave(pendingWarning.log);
+    setPendingWarning(null);
     onClose();
   };
 
@@ -216,7 +236,21 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
                 placeholderTextColor={c.textMuted}
                 style={[
                   styles.tempInput,
-                  { backgroundColor: c.surfaceMuted, color: c.text, borderColor: c.border },
+                  {
+                    backgroundColor: c.surfaceMuted,
+                    color:
+                      previewStatus === 'critical'
+                        ? c.danger
+                        : previewStatus === 'warning'
+                        ? c.warning
+                        : c.text,
+                    borderColor:
+                      previewStatus === 'critical'
+                        ? c.danger
+                        : previewStatus === 'warning'
+                        ? c.warning
+                        : c.border,
+                  },
                 ]}
               />
               {previewClassification && previewStatus && (
@@ -312,6 +346,20 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+
+      {selectedUnit && (
+        <UnsafeTempWarningModal
+          visible={Boolean(pendingWarning)}
+          theme={theme}
+          unitName={selectedUnit.name}
+          tempC={pendingWarning?.log.tempC ?? 0}
+          targetMinC={selectedUnit.targetMinC}
+          targetMaxC={selectedUnit.targetMaxC}
+          classification={pendingWarning?.classification ?? null}
+          onCancel={() => setPendingWarning(null)}
+          onConfirm={handleConfirmUnsafe}
+        />
+      )}
     </Modal>
   );
 };
