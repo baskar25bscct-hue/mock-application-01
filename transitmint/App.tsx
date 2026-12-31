@@ -11,9 +11,14 @@ import { DashboardScreen } from './src/screens/DashboardScreen';
 import { PlannerScreen } from './src/screens/PlannerScreen';
 import { PassesScreen } from './src/screens/PassesScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
+import { SplashScreen } from './src/screens/SplashScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
+
+type AppStage = 'splash' | 'onboarding' | 'main';
 
 export default function App() {
   const systemScheme = useColorScheme();
+  const [stage, setStage] = useState<AppStage>('splash');
   const [themeMode, setThemeMode] = useState<ThemeMode>(
     systemScheme === 'dark' ? 'dark' : 'light'
   );
@@ -49,6 +54,24 @@ export default function App() {
       prev.map((p) => (p.id === passId ? { ...p, autoRenew: !p.autoRenew } : p))
     );
   };
+
+  if (stage === 'splash') {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <SplashScreen onFinish={() => setStage('onboarding')} />
+      </SafeAreaProvider>
+    );
+  }
+
+  if (stage === 'onboarding') {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <OnboardingScreen theme={theme} onComplete={() => setStage('main')} />
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <SafeAreaProvider>
