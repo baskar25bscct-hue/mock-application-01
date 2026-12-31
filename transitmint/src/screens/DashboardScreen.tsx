@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   FoodSafetyRule,
@@ -44,6 +44,14 @@ const STATUS_FILTERS: { key: 'all' | UnitStatus; label: string }[] = [
   { key: 'critical', label: 'Critical' },
 ];
 
+const TYPE_FILTERS: ('all' | RefrigeratorUnit['type'])[] = [
+  'all',
+  'Walk-in Cooler',
+  'Transit Reefer',
+  'Display Chiller',
+  'Cold Storage',
+];
+
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   theme,
   userName,
@@ -66,6 +74,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 }) => {
   const c = theme.colors;
   const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | RefrigeratorUnit['type']>('all');
+  const [doorOpenOnly, setDoorOpenOnly] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedUnit, setSelectedUnit] = useState<RefrigeratorUnit | null>(null);
   const [formVisible, setFormVisible] = useState(false);
   const [editingUnit, setEditingUnit] = useState<RefrigeratorUnit | null>(null);
@@ -104,10 +115,44 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       ? refrigerators.reduce((sum, u) => sum + u.currentTempC, 0) / refrigerators.length
       : 0;
 
-  const filteredUnits =
-    statusFilter === 'all'
-      ? refrigerators
-      : refrigerators.filter((u) => u.status === statusFilter);
+  const filteredUnits = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return refrigerators.filter((u) => {
+      if (statusFilter !== 'all' && u.status !== statusFilter) return false;
+      if (typeFilter !== 'all' && u.type !== typeFilter) return false;
+      if (doorOpenOnly && !u.doorOpen) return false;
+      if (q) {
+        const hay = `${u.name} ${u.location} ${u.type}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [doorOpenOnly, refrigerators, searchQuery, statusFilter, typeFilter]);
+
+  const filteredDashboardLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tempLogs.filter((log) => {
+      if (statusFilter !== 'all' && log.status !== statusFilter) return false;
+      if (q) {
+        const hay = `${log.unitName} ${log.note} ${log.dateLabel} ${log.classificationReason ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [searchQuery, statusFilter, tempLogs]);
+
+  const hasFilters =
+    searchQuery.trim().length > 0 ||
+    statusFilter !== 'all' ||
+    typeFilter !== 'all' ||
+    doorOpenOnly;
+
+  const clearUnitFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setTypeFilter('all');
+    setDoorOpenOnly(false);
+  };
 
   const getStatusStyle = (status: UnitStatus) => {
     if (status === 'critical') {
@@ -325,6 +370,23 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </View>
       </View>
 
+      {/* Search Bar */}
+      <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <Ionicons name="search-outline" size={18} color={c.textMuted} />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search refrigerators, locations, or readings..."
+          placeholderTextColor={c.textMuted}
+          style={[styles.searchInput, { color: c.text }]}
+        />
+        {searchQuery.length > 0 && (
+          <Pressable onPress={() => setSearchQuery('')}>
+            <Ionicons name="close-circle" size={18} color={c.textMuted} />
+          </Pressable>
+        )}
+      </View>
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -356,6 +418,66 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           );
         })}
       </ScrollView>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+      >
+        <Pressable
+          onPress={() => setDoorOpenOnly((v) => !v)}
+          style={[
+            styles.filterChip,
+            {
+              backgroundColor: doorOpenOnly ? c.warningSoft : c.surface,
+              borderColor: doorOpenOnly ? c.warning : c.border,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.filterText,
+              { color: doorOpenOnly ? c.warning : c.textSecondary },
+            ]}
+          >
+            Door Open Only
+          </Text>
+        </Pressable>
+        {TYPE_FILTERS.map((t) => {
+          const active = typeFilter === t;
+          return (
+            <Pressable
+              key={t}
+              onPress={() => setTypeFilter(t)}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: active ? c.primarySoft : c.surface,
+                  borderColor: active ? c.primary : c.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  { color: active ? c.primary : c.textSecondary },
+                ]}
+              >
+                {t === 'all' ? 'All Types' : t}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {hasFilters && (
+        <Pressable onPress={clearUnitFilters} style={styles.clearFiltersBtn}>
+          <Ionicons name="refresh-outline" size={14} color={c.primary} />
+          <Text style={[styles.clearFiltersText, { color: c.primary }]}>
+            Clear filters ({filteredUnits.length} units)
+          </Text>
+        </Pressable>
+      )}
 
       <View style={styles.unitsList}>
         {filteredUnits.map((unit) => {
@@ -439,6 +561,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <Text style={[styles.emptySub, { color: c.textMuted }]}>
               Tap "+ Add Unit" to register a refrigerator or change your filter.
             </Text>
+            {hasFilters && (
+              <Pressable
+                onPress={clearUnitFilters}
+                style={[styles.resetEmptyBtn, { backgroundColor: c.primarySoft }]}
+              >
+                <Text style={[styles.resetEmptyText, { color: c.primary }]}>Reset Filters</Text>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
@@ -507,12 +637,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: c.text }]}>Temperature Logs</Text>
         <Text style={[styles.sectionCount, { color: c.textMuted }]}>
-          {tempLogs.length} recorded
+          {filteredDashboardLogs.length} matching
         </Text>
       </View>
 
       <View style={styles.logsList}>
-        {tempLogs.slice(0, 6).map((log) => {
+        {filteredDashboardLogs.slice(0, 6).map((log) => {
           const st = getStatusStyle(log.status);
           return (
             <View
@@ -772,6 +902,40 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     gap: 8,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    paddingVertical: 0,
+  },
+  clearFiltersBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  clearFiltersText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  resetEmptyBtn: {
+    marginTop: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  resetEmptyText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   filterChip: {
     paddingHorizontal: 14,
