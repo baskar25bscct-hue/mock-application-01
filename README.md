@@ -1,40 +1,28 @@
-# <App Name>
+# TransitMint
 
-> **Chest No:** `<Chest Number>`  
-> **Platform:** Android (Flutter)  
-> **Latest Release:** `v1.0.0` — `apk/<AppName>.apk`  
-> **Status:** `<Completed / Prototype / In Progress>`
+> **Platform:** Android (React Native + Expo + TypeScript) & FastAPI + SQLite Backend  
+> **Latest Release:** `v1.0.0` — [apk/transitmint-1.0.0.apk](apk/transitmint-1.0.0.apk) (`40.92 MB`)  
+> **Status:** Completed & Installed on `Transitmint_API_37` Emulator
 
 ---
 
 ## Description
 
-<!-- Write a clear, engaging 6–8 line description covering:
-  1. What the app is and the real-world problem it solves.
-  2. Who the target users are.
-  3. Core workflows (what a user can actually do end-to-end).
-  4. What makes the experience smooth, safe, or practical.
-  5. Whether it runs offline/locally or connects to a backend.
-  6. The overall design approach (e.g., accessible Material 3 UI). -->
-
-`<Line 1: Introduce the app and the problem it addresses.>`
-`<Line 2: Explain who the primary users are and how they benefit.>`
-`<Line 3: Describe the core end-to-end workflow.>`
-`<Line 4: Highlight key capabilities such as search, filtering, tracking, or alerts.>`
-`<Line 5: Explain data storage/persistence and offline support.>`
-`<Line 6: Mention the UI/UX design focus (accessibility, clarity, light/dark mode).>`
-`<Line 7: Note privacy, validation, or safety safeguards included.>`
-`<Line 8: Summarize the current scope (e.g., local demo vs. live multi-user backend).>`
+**TransitMint** is a cold-chain refrigerator monitoring mobile app built to **record temperature readings and flag food-safety risks** before spoilage occurs.  
+It serves cold-storage operators, transit reefer teams, and administrators who need fast manual logging, clear HACCP threshold checks, and reliable offline-first operation.  
+Users can add, view, edit, search, and filter refrigerator units, record temperature readings with date, time, and inspection notes, and immediately see risk classifications (`Optimal`, `Warning`, `Critical`).  
+Whenever a reading crosses a configurable food-safety rule or danger zone, TransitMint displays a pre-save unsafe warning dialog, raises an active alert, and sends a high-priority local mobile notification.  
+Built-in analytics visualize trends, averages, volatility, and compliance rates, while previous readings can be filtered and exported to **PDF** and **Excel (`.xlsx`)** reports.  
+The app runs offline out of the box and syncs automatically with the included **FastAPI + SQLite** backend when running.
 
 ---
 
 ## Outcome
 
-<!-- Summarize the concrete results achieved by this application in 3–5 lines or bullets. -->
-
-- **User Impact:** `<How the app simplifies, speeds up, or improves the target task.>`
-- **Functional Deliverable:** `<Fully working Flutter prototype with X screens, local persistence, and release APK.>`
-- **Quality & Reliability:** `<Verified with flutter analyze, unit/widget tests, and device/emulator testing.>`
+- **Records Temperature Readings:** Operators can log readings with unit, `°C` value, date, time, and notes, and review/filter all previous readings in History.
+- **Flags Risks Instantly:** Configurable HACCP food-safety rules classify every reading, highlight unsafe inputs in real time, show a pre-save warning with recommended corrective action, raise alerts, and push mobile notifications.
+- **Full Audit & Reporting:** Tracks user actions and system changes in the Admin Activity Log, and exports filtered compliance reports to **PDF** and **Excel (`.xlsx`)**.
+- **Verified Android Deliverable:** Built, signature-verified (`apksigner verify`), and launched on the `Transitmint_API_37` Android emulator (`com.transitmint.app`).
 
 ---
 
@@ -42,58 +30,24 @@
 
 | Category | Technology / Tool |
 |---|---|
-| **Framework & Language** | Flutter, Dart |
-| **UI & Design** | Material 3 (`ThemeData`, light/dark themes, responsive layout) |
-| **State Management** | `<e.g., Provider / Riverpod / ChangeNotifier>` |
-| **Local Storage / DB** | `<e.g., SQLite (sqflite) / SharedPreferences / Hive>` |
-| **Media & Device APIs** | `<e.g., image_picker, path_provider, notifications, location>` |
-| **Testing & Quality** | `flutter_test`, `flutter analyze` |
-| **Version Control** | Git, GitHub (`commit-progression-changelog-builder` workflow) |
+| **Mobile Framework** | React Native (`0.88.2`), Expo (`~58.1.5`), TypeScript (`~6.0.3`, strict) |
+| **Security & Auth** | `expo-secure-store` (Android Keystore), `expo-crypto` (salted SHA-256 hashing), RBAC (`admin` / `user`) |
+| **Notifications & Export** | `expo-notifications`, `expo-print`, `expo-sharing`, `expo-file-system`, `xlsx` (SheetJS) |
+| **UI & Design** | Custom Light / Dark design system, `@expo/vector-icons`, `react-native-safe-area-context` |
+| **Backend & Database** | Python `3.12`, FastAPI, Uvicorn, SQLite (`backend/transitmint.db`) |
+| **Testing & Verification** | `tsc --noEmit`, `py_compile`, CRUD & propagation smoke tests, `apksigner verify`, Android Emulator |
 
 ---
 
 ## Key Features
 
-- **<Feature 1 Name>:** `<1–2 line explanation of what it does and why it matters.>`
-- **<Feature 2 Name>:** `<1–2 line explanation.>`
-- **<Feature 3 Name>:** `<1–2 line explanation.>`
-- **<Feature 4 Name>:** `<1–2 line explanation.>`
-- **<Feature 5 Name>:** `<1–2 line explanation.>`
-- **<Feature 6 Name>:** `<1–2 line explanation.>`
-
----
-
-## Screenshots
-
-<!-- Replace or add screenshots saved inside assets/screenshots/ -->
-
-| App Shell | `<Screen 2>` | `<Screen 3>` |
-| :---: | :---: | :---: |
-| ![App Shell](assets/screenshots/01-app-shell.png) | `<!-- assets/screenshots/02-...png -->` | `<!-- assets/screenshots/03-...png -->` |
-
----
-
-## App Icon (Optional)
-
-To set a custom Android app icon:
-1. Upload a square PNG image to `assets/icon.png` (recommended `1024×1024`).
-2. Run inside `Source-Code/`:
-   ```bash
-   flutter pub get
-   dart run flutter_launcher_icons
-   ```
-3. Rebuild the app/APK.
-
-> **No image?** Just leave it — if `assets/icon.png` isn't added, the default Flutter icon stays as-is and nothing breaks.
-
----
-
-## Latest Release & APK
-
-- **Version:** `v1.0.0`
-- **Build Command:** `flutter build apk --release`
-- **APK File:** [`apk/`](apk/) → `apk/<AppName>.apk`
-- **Changelog Entry:** See the top section of [CHANGELOG.md](CHANGELOG.md) for the latest release notes and commit progression.
+- **Splash, Onboarding & Secure Auth:** Animated splash screen, 3-slide onboarding, strict registration validation, password strength checklist, salted SHA-256 hashing, encrypted sessions, and logout.
+- **Role-Based Permissions (RBAC):** Distinct `Administrator` and `Regular User` permissions across unit management, safety rules, sensor simulator, and audit log.
+- **Cold-Chain Dashboard:** Live refrigerator cards, fleet average temp, active alert banner, status/type/door filters, live search, and direct **`Edit`** button on every unit card.
+- **Temperature Recording & Risk Flagging:** Manual logging (date, time, notes), configurable HACCP food-safety rules, pre-save unsafe temperature warnings with corrective actions, alerts feed with acknowledgment, and high-priority Android notifications.
+- **Sensor Simulator & Analytics:** One-tap mock telemetry (`Random`, `Warning`, `Critical`, `Batch`), trend bar charts, min/max/average KPIs, status distribution bar, and unit averages comparison.
+- **History, Reports & Audit Trail:** Multi-filter reading history, downloadable **PDF** and **Excel (`.xlsx`)** exports, and an Admin-only Activity Log.
+- **FastAPI + SQLite Sync:** Automatic `/api/bootstrap` loading and mutation sync with `API LIVE` / `OFFLINE` status indicator and full offline resilience.
 
 ---
 
@@ -101,67 +55,51 @@ To set a custom Android app icon:
 
 ```text
 .
-├── Source-Code/        # Flutter application (lib/, android/, web/, test/, pubspec.yaml)
-├── apk/                # Compiled release APK build output
-├── assets/
-│   └── screenshots/    # App screenshots embedded in README & documentation
-├── .agents/            # Commit progression changelog builder skill
-├── setup/              # Setup scripts (setup.ps1, setup.sh) & workflow instructions
-├── CHANGELOG.md        # Two-commit progression log & release history
-└── README.md           # Project overview & latest release documentation
+├── transitmint/            # React Native + Expo + TypeScript mobile app
+│   ├── App.tsx             # App flow, RBAC guards, API sync & state
+│   ├── src/components/     # BottomNav, PassCard, TempSparkline, Modals (Form, Detail, LogTemp, SafetyRules, Warning)
+│   ├── src/data/           # Cold-chain seed data
+│   ├── src/models/         # TypeScript domain models
+│   ├── src/screens/        # Splash, Onboarding, Auth, Dashboard, Analytics, History, Activity
+│   ├── src/services/       # authService, safetyRules, sensorSimulator, notificationService, activityLog, pdf/excel, apiClient
+│   └── src/theme/          # Light & dark theme tokens
+├── backend/                # FastAPI + SQLite REST API
+│   ├── database.py         # SQLite schema & seed data
+│   ├── main.py             # API endpoints with CORS & update propagation
+│   └── requirements.txt    # Python dependencies
+├── apk/
+│   └── transitmint-1.0.0.apk   # Signed standalone Android release APK (40.92 MB)
+└── README.md
 ```
 
 ---
 
-## Getting Started (How to Run)
+## Getting Started
 
-### Prerequisites
-- Flutter SDK (latest stable)
-- Android Studio / Android SDK & JDK (for Android builds)
-- Git
+### Run the FastAPI + SQLite Backend
+```powershell
+cd backend
+python -m pip install -r requirements.txt
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
+- API Docs: `http://127.0.0.1:8000/docs`
+- Android Emulator URL: `http://10.0.2.2:8000` (default)
 
-### Run Locally
-```bash
-# 1. Clone the repository
-git clone <your-repo-url>
-cd <repo-folder>
+### Install & Run the Android APK
+```powershell
+# Start emulator (if not already running)
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Transitmint_API_37
 
-# 2. Install Flutter dependencies
-cd Source-Code
-flutter pub get
+# Install APK
+adb install -r "apk\transitmint-1.0.0.apk"
 
-# 3. Run the app
-flutter run
+# Launch app
+adb shell monkey -p com.transitmint.app -c android.intent.category.LAUNCHER 1
 ```
 
-### Build Release APK
-```bash
-cd Source-Code
-flutter build apk --release
+### Run Expo in Development Mode
+```powershell
+cd transitmint
+npm.cmd run typecheck
+npm.cmd run android
 ```
-Copy the generated APK from `Source-Code/build/app/outputs/flutter-apk/app-release.apk` into `apk/<AppName>.apk`.
-
----
-
-## Testing & Verification
-
-| Check | Command | Result |
-|---|---|---|
-| Static Analysis | `flutter analyze` | `<PASS / Notes>` |
-| Unit & Widget Tests | `flutter test` | `<PASS / X tests passed>` |
-| Release Build | `flutter build apk --release` | `<PASS / File size>` |
-| Device / Emulator Test | `flutter run` | `<Device model & notes>` |
-
----
-
-## Limitations & Future Scope
-
-- **Current Limitations:** `<e.g., Local demo data only; no live cloud backend or push notifications yet.>`
-- **Future Enhancements:** `<e.g., Cloud sync, authentication, real-time notifications, analytics.>`
-
----
-
-## Changelog
-
-Every milestone is tracked using a two-commit progression workflow.  
-View the full history in [CHANGELOG.md](CHANGELOG.md).
