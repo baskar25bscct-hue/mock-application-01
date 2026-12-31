@@ -33,6 +33,17 @@ import {
 } from './src/services/activityLog';
 import { exportTemperatureReportPdf } from './src/services/pdfReportService';
 import { exportTemperatureRecordsExcel } from './src/services/excelReportService';
+import {
+  apiAcknowledgeAlert,
+  apiCreateActivityEvent,
+  apiCreateRefrigerator,
+  apiCreateTemperatureLog,
+  apiDeleteRefrigerator,
+  apiResetSafetyRules,
+  apiUpdateRefrigerator,
+  apiUpdateSafetyRule,
+  fetchBootstrapData,
+} from './src/services/apiClient';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -69,9 +80,31 @@ export default function App() {
   const [safetyRules, setSafetyRules] = useState<FoodSafetyRule[]>(DEFAULT_SAFETY_RULES);
   const [activityEvents, setActivityEvents] = useState<ActivityEvent[]>(INITIAL_ACTIVITY_EVENTS);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [apiOnline, setApiOnline] = useState(false);
   const [showAddTrip, setShowAddTrip] = useState(false);
 
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
+
+  useEffect(() => {
+    if (stage !== 'main') return;
+    let active = true;
+    void fetchBootstrapData()
+      .then((data) => {
+        if (!active) return;
+        setRefrigerators(data.refrigerators);
+        setTempLogs(data.tempLogs);
+        setAlerts(data.alerts);
+        setSafetyRules(data.safetyRules);
+        setActivityEvents(data.activityEvents);
+        setApiOnline(true);
+      })
+      .catch(() => {
+        if (active) setApiOnline(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [stage]);
   const userRole = session?.role ?? 'user';
   const canManageUnits = hasPermission(userRole, 'manage_units');
   const canManageRules = hasPermission(userRole, 'manage_rules');
@@ -98,6 +131,7 @@ export default function App() {
       severity,
     });
     setActivityEvents((prev) => [evt, ...prev]);
+    void apiCreateActivityEvent(evt).catch(() => undefined);
   };
 
   useEffect(() => {
@@ -156,6 +190,7 @@ export default function App() {
       const target = prev.find((r) => r.id === ruleId);
       const next = prev.map((r) => (r.id === ruleId ? { ...r, ...patch } : r));
       reclassifyAll(next);
+      void apiUpdateSafetyRule(ruleId, patch).catch(() => undefined);
       if (target) {
         recordActivity(
           'rule',
@@ -174,6 +209,7 @@ export default function App() {
     }
     setSafetyRules(DEFAULT_SAFETY_RULES);
     reclassifyAll(DEFAULT_SAFETY_RULES);
+    void apiResetSafetyRules().catch(() => undefined);
     recordActivity('rule', 'Food Safety Rules Reset', 'Restored default HACCP thresholds.');
   };
 
@@ -210,6 +246,7 @@ export default function App() {
     setAlerts((prev) =>
       prev.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a))
     );
+    void apiAcknowledgeAlert(alertId).catch(() => undefined);
     if (target) {
       recordActivity(
         'alert',
@@ -225,6 +262,7 @@ export default function App() {
       return;
     }
     setRefrigerators((prev) => [unit, ...prev]);
+    void apiCreateRefrigerator(unit).catch(() => undefined);
     recordActivity(
       'unit',
       'Refrigerator Added',
@@ -240,6 +278,7 @@ export default function App() {
     setRefrigerators((prev) =>
       prev.map((u) => (u.id === updated.id ? updated : u))
     );
+    void apiUpdateRefrigerator(updated).catch(() => undefined);
     recordActivity(
       'unit',
       'Refrigerator Updated',
@@ -256,6 +295,7 @@ export default function App() {
     setRefrigerators((prev) => prev.filter((u) => u.id !== unitId));
     setAlerts((prev) => prev.filter((a) => a.unitId !== unitId));
     setTempLogs((prev) => prev.filter((l) => l.unitId !== unitId));
+    void apiDeleteRefrigerator(unitId).catch(() => undefined);
     if (target) {
       recordActivity(
         'unit',
@@ -268,6 +308,7 @@ export default function App() {
 
   const handleLogTemperature = (log: TemperatureLog) => {
     setTempLogs((prev) => [log, ...prev]);
+    void apiCreateTemperatureLog(log).catch(() => undefined);
     recordActivity(
       'temperature',
       'Temperature Recorded',
@@ -455,6 +496,7 @@ export default function App() {
               canManageUnits={canManageUnits}
               canManageRules={canManageRules}
               canSimulate={canSimulate}
+              apiOnline={apiOnline}
               refrigerators={refrigerators}
               alerts={alerts}
               tempLogs={tempLogs}

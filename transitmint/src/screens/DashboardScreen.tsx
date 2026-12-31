@@ -24,6 +24,7 @@ interface DashboardScreenProps {
   canManageUnits: boolean;
   canManageRules: boolean;
   canSimulate: boolean;
+  apiOnline: boolean;
   refrigerators: RefrigeratorUnit[];
   alerts: TempAlert[];
   tempLogs: TemperatureLog[];
@@ -64,6 +65,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   canManageUnits,
   canManageRules,
   canSimulate,
+  apiOnline,
   refrigerators,
   alerts,
   tempLogs,
@@ -225,6 +227,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 ]}
               >
                 {userRole === 'admin' ? 'ADMIN' : 'USER'}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.rolePill,
+                { backgroundColor: apiOnline ? c.successSoft : c.surfaceMuted },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.rolePillText,
+                  { color: apiOnline ? c.success : c.textMuted },
+                ]}
+              >
+                {apiOnline ? 'API LIVE' : 'OFFLINE'}
               </Text>
             </View>
           </View>
