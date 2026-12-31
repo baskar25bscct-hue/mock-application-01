@@ -45,6 +45,7 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import {
   AuthSession,
   getActiveSession,
+  hasPermission,
   isOnboardingComplete,
   markOnboardingComplete,
   signOut,
@@ -71,6 +72,16 @@ export default function App() {
   const [showAddTrip, setShowAddTrip] = useState(false);
 
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
+  const userRole = session?.role ?? 'user';
+  const canManageUnits = hasPermission(userRole, 'manage_units');
+  const canManageRules = hasPermission(userRole, 'manage_rules');
+  const canSimulate = hasPermission(userRole, 'simulate_sensor');
+  const canViewAudit = hasPermission(userRole, 'view_activity_log');
+
+  const denyAdminAction = (action: string) => {
+    recordActivity('auth', 'Permission Denied', `Regular User attempted: ${action}.`, 'warning');
+    Alert.alert('Administrator Only', `Only Administrators can ${action}.`);
+  };
 
   const recordActivity = (
     category: ActivityCategory,
@@ -137,6 +148,10 @@ export default function App() {
   };
 
   const handleUpdateRule = (ruleId: string, patch: Partial<FoodSafetyRule>) => {
+    if (!canManageRules) {
+      denyAdminAction('modify food safety rules');
+      return;
+    }
     setSafetyRules((prev) => {
       const target = prev.find((r) => r.id === ruleId);
       const next = prev.map((r) => (r.id === ruleId ? { ...r, ...patch } : r));
@@ -153,12 +168,20 @@ export default function App() {
   };
 
   const handleResetRules = () => {
+    if (!canManageRules) {
+      denyAdminAction('reset food safety rules');
+      return;
+    }
     setSafetyRules(DEFAULT_SAFETY_RULES);
     reclassifyAll(DEFAULT_SAFETY_RULES);
     recordActivity('rule', 'Food Safety Rules Reset', 'Restored default HACCP thresholds.');
   };
 
   const handleSimulateSensor = (mode: SimulationScenario | 'batch') => {
+    if (!canSimulate) {
+      denyAdminAction('simulate sensor readings');
+      return;
+    }
     if (refrigerators.length === 0) return;
     if (mode === 'batch') {
       const batch = generateBatchReadings(refrigerators, safetyRules, 1);
@@ -197,6 +220,10 @@ export default function App() {
   };
 
   const handleAddRefrigerator = (unit: RefrigeratorUnit) => {
+    if (!canManageUnits) {
+      denyAdminAction('add refrigerators');
+      return;
+    }
     setRefrigerators((prev) => [unit, ...prev]);
     recordActivity(
       'unit',
@@ -206,6 +233,10 @@ export default function App() {
   };
 
   const handleUpdateRefrigerator = (updated: RefrigeratorUnit) => {
+    if (!canManageUnits) {
+      denyAdminAction('edit refrigerators');
+      return;
+    }
     setRefrigerators((prev) =>
       prev.map((u) => (u.id === updated.id ? updated : u))
     );
@@ -217,6 +248,10 @@ export default function App() {
   };
 
   const handleDeleteRefrigerator = (unitId: string) => {
+    if (!canManageUnits) {
+      denyAdminAction('delete refrigerators');
+      return;
+    }
     const target = refrigerators.find((u) => u.id === unitId);
     setRefrigerators((prev) => prev.filter((u) => u.id !== unitId));
     setAlerts((prev) => prev.filter((a) => a.unitId !== unitId));
@@ -416,6 +451,10 @@ export default function App() {
             <DashboardScreen
               theme={theme}
               userName={session?.name}
+              userRole={userRole}
+              canManageUnits={canManageUnits}
+              canManageRules={canManageRules}
+              canSimulate={canSimulate}
               refrigerators={refrigerators}
               alerts={alerts}
               tempLogs={tempLogs}
@@ -442,7 +481,11 @@ export default function App() {
             />
           )}
           {activeTab === 'passes' && (
-            <ActivityScreen theme={theme} events={activityEvents} />
+            <ActivityScreen
+              theme={theme}
+              events={activityEvents}
+              canViewAudit={canViewAudit}
+            />
           )}
           {activeTab === 'history' && (
             <HistoryScreen

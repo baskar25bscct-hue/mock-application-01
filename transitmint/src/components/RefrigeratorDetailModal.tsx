@@ -9,6 +9,7 @@ interface RefrigeratorDetailModalProps {
   unit: RefrigeratorUnit | null;
   alerts: TempAlert[];
   theme: AppTheme;
+  canManageUnits: boolean;
   onClose: () => void;
   onEdit: (unit: RefrigeratorUnit) => void;
   onLogTemp: (unit: RefrigeratorUnit) => void;
@@ -19,6 +20,7 @@ export const RefrigeratorDetailModal: React.FC<RefrigeratorDetailModalProps> = (
   unit,
   alerts,
   theme,
+  canManageUnits,
   onClose,
   onEdit,
   onLogTemp,
@@ -185,37 +187,43 @@ export const RefrigeratorDetailModal: React.FC<RefrigeratorDetailModalProps> = (
               <Text style={[styles.logBtnText, { color: c.primary }]}>Record Temperature</Text>
             </Pressable>
 
-            <View style={styles.actionsRow}>
-              <Pressable
-                onPress={() => {
-                  const target = unit;
-                  onClose();
-                  onEdit(target);
-                }}
-                style={({ pressed }) => [
-                  styles.editBtn,
-                  { backgroundColor: c.primary, opacity: pressed ? 0.9 : 1 },
-                ]}
-              >
-                <Ionicons name="create-outline" size={18} color="#FFFFFF" />
-                <Text style={styles.editText}>Edit Unit</Text>
-              </Pressable>
+            {canManageUnits ? (
+              <View style={styles.actionsRow}>
+                <Pressable
+                  onPress={() => {
+                    const target = unit;
+                    onClose();
+                    onEdit(target);
+                  }}
+                  style={({ pressed }) => [
+                    styles.editBtn,
+                    { backgroundColor: c.primary, opacity: pressed ? 0.9 : 1 },
+                  ]}
+                >
+                  <Ionicons name="create-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.editText}>Edit Unit</Text>
+                </Pressable>
 
-              <Pressable
-                onPress={confirmDelete}
-                style={({ pressed }) => [
-                  styles.deleteBtn,
-                  {
-                    backgroundColor: c.dangerSoft,
-                    borderColor: c.danger,
-                    opacity: pressed ? 0.9 : 1,
-                  },
-                ]}
-              >
-                <Ionicons name="trash-outline" size={18} color={c.danger} />
-                <Text style={[styles.deleteText, { color: c.danger }]}>Delete</Text>
-              </Pressable>
-            </View>
+                <Pressable
+                  onPress={confirmDelete}
+                  style={({ pressed }) => [
+                    styles.deleteBtn,
+                    {
+                      backgroundColor: c.dangerSoft,
+                      borderColor: c.danger,
+                      opacity: pressed ? 0.9 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="trash-outline" size={18} color={c.danger} />
+                  <Text style={[styles.deleteText, { color: c.danger }]}>Delete</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={[styles.emptyAlerts, { color: c.textMuted }]}>
+                Administrator permission required to edit or delete this unit.
+              </Text>
+            )}
           </ScrollView>
         </View>
       </View>

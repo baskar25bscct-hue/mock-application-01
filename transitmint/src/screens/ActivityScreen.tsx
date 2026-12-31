@@ -7,6 +7,7 @@ import { AppTheme } from '../theme/theme';
 interface ActivityScreenProps {
   theme: AppTheme;
   events: ActivityEvent[];
+  canViewAudit: boolean;
 }
 
 const CATEGORIES: { key: 'all' | ActivityCategory; label: string }[] = [
@@ -28,7 +29,11 @@ const CATEGORY_ICON: Record<ActivityCategory, keyof typeof Ionicons.glyphMap> = 
   system: 'hardware-chip-outline',
 };
 
-export const ActivityScreen: React.FC<ActivityScreenProps> = ({ theme, events }) => {
+export const ActivityScreen: React.FC<ActivityScreenProps> = ({
+  theme,
+  events,
+  canViewAudit,
+}) => {
   const c = theme.colors;
   const [category, setCategory] = useState<'all' | ActivityCategory>('all');
   const [query, setQuery] = useState('');
@@ -44,6 +49,22 @@ export const ActivityScreen: React.FC<ActivityScreenProps> = ({ theme, events })
       return true;
     });
   }, [category, events, query]);
+
+  if (!canViewAudit) {
+    return (
+      <View style={styles.restrictedWrap}>
+        <View style={[styles.restrictedCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View style={[styles.restrictedIcon, { backgroundColor: c.warningSoft }]}>
+            <Ionicons name="lock-closed-outline" size={28} color={c.warning} />
+          </View>
+          <Text style={[styles.emptyTitle, { color: c.text }]}>Administrator Access Required</Text>
+          <Text style={[styles.emptySub, { color: c.textMuted }]}>
+            Your Regular User account can monitor temperatures, record readings, acknowledge alerts, and export reports. The system audit trail is restricted to Administrators.
+          </Text>
+        </View>
+      </View>
+    );
+  }
 
   const userActions = events.filter((e) => e.actor !== 'System').length;
   const alertEvents = events.filter((e) => e.severity !== 'info').length;
@@ -307,5 +328,25 @@ const styles = StyleSheet.create({
   emptySub: {
     fontSize: 13,
     textAlign: 'center',
+  },
+  restrictedWrap: {
+    flex: 1,
+    padding: 20,
+    justifyContent: 'center',
+  },
+  restrictedCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 26,
+    alignItems: 'center',
+    gap: 10,
+  },
+  restrictedIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
 });

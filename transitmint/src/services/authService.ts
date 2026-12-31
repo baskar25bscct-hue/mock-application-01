@@ -1,11 +1,54 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 
+export type UserRole = 'admin' | 'user';
+
+export type Permission =
+  | 'view_dashboard'
+  | 'record_temp'
+  | 'view_history'
+  | 'view_analytics'
+  | 'export_reports'
+  | 'acknowledge_alert'
+  | 'manage_units'
+  | 'manage_rules'
+  | 'simulate_sensor'
+  | 'view_activity_log';
+
+const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+  user: [
+    'view_dashboard',
+    'record_temp',
+    'view_history',
+    'view_analytics',
+    'export_reports',
+    'acknowledge_alert',
+  ],
+  admin: [
+    'view_dashboard',
+    'record_temp',
+    'view_history',
+    'view_analytics',
+    'export_reports',
+    'acknowledge_alert',
+    'manage_units',
+    'manage_rules',
+    'simulate_sensor',
+    'view_activity_log',
+  ],
+};
+
+export function hasPermission(role: UserRole | undefined, permission: Permission): boolean {
+  const effective: UserRole = role === 'admin' ? 'admin' : 'user';
+  return ROLE_PERMISSIONS[effective].includes(permission);
+}
+
 export interface AuthSession {
   token: string;
   userId: string;
   name: string;
   email: string;
+  role: UserRole;
   createdAt: string;
 }
 
@@ -13,6 +56,7 @@ interface StoredUser {
   id: string;
   name: string;
   email: string;
+  role: UserRole;
   salt: string;
   passwordHash: string;
   createdAt: string;
@@ -207,7 +251,10 @@ export async function getActiveSession(): Promise<AuthSession | null> {
     if (!session.token || !session.userId || !session.email) {
       return null;
     }
-    return session;
+    return {
+      ...session,
+      role: session.role === 'admin' ? 'admin' : 'user',
+    };
   } catch {
     return null;
   }
@@ -217,12 +264,14 @@ export async function signUp(params: {
   name: string;
   email: string;
   password: string;
+  role?: UserRole;
   confirmPassword?: string;
   acceptedTerms?: boolean;
 }): Promise<AuthSession> {
   const name = sanitizeText(params.name);
   const email = sanitizeText(params.email).toLowerCase();
   const password = params.password;
+  const role: UserRole = params.role === 'admin' ? 'admin' : 'user';
 
   const validationErrors = validateRegistration({
     name,
@@ -250,6 +299,7 @@ export async function signUp(params: {
     id: userId,
     name,
     email,
+    role,
     salt,
     passwordHash,
     createdAt: now,
@@ -262,6 +312,7 @@ export async function signUp(params: {
     userId,
     name,
     email,
+    role,
     createdAt: now,
   };
 
@@ -299,6 +350,7 @@ export async function signIn(params: {
     userId: user.id,
     name: user.name,
     email: user.email,
+    role: user.role === 'admin' ? 'admin' : 'user',
     createdAt: new Date().toISOString(),
   };
 

@@ -15,10 +15,15 @@ import { RefrigeratorDetailModal } from '../components/RefrigeratorDetailModal';
 import { LogTempModal } from '../components/LogTempModal';
 import { SafetyRulesModal } from '../components/SafetyRulesModal';
 import { SimulationScenario } from '../services/sensorSimulator';
+import { UserRole } from '../services/authService';
 
 interface DashboardScreenProps {
   theme: AppTheme;
   userName?: string;
+  userRole: UserRole;
+  canManageUnits: boolean;
+  canManageRules: boolean;
+  canSimulate: boolean;
   refrigerators: RefrigeratorUnit[];
   alerts: TempAlert[];
   tempLogs: TemperatureLog[];
@@ -55,6 +60,10 @@ const TYPE_FILTERS: ('all' | RefrigeratorUnit['type'])[] = [
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   theme,
   userName,
+  userRole,
+  canManageUnits,
+  canManageRules,
+  canSimulate,
   refrigerators,
   alerts,
   tempLogs,
@@ -201,7 +210,24 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.greeting, { color: c.textMuted }]}>Good morning, {firstName}</Text>
+          <View style={styles.greetingRow}>
+            <Text style={[styles.greeting, { color: c.textMuted }]}>Good morning, {firstName}</Text>
+            <View
+              style={[
+                styles.rolePill,
+                { backgroundColor: userRole === 'admin' ? c.primarySoft : c.surfaceMuted },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.rolePillText,
+                  { color: userRole === 'admin' ? c.primary : c.textSecondary },
+                ]}
+              >
+                {userRole === 'admin' ? 'ADMIN' : 'USER'}
+              </Text>
+            </View>
+          </View>
           <Text style={[styles.brand, { color: c.text }]}>Cold-Chain Monitor</Text>
         </View>
         <View style={styles.headerActions}>
@@ -222,13 +248,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               color={notificationsEnabled ? c.primary : c.textMuted}
             />
           </Pressable>
-          <Pressable
-            onPress={() => setRulesVisible(true)}
-            accessibilityLabel="Configure food safety rules"
-            style={[styles.iconButton, { backgroundColor: c.surface, borderColor: c.border }]}
-          >
-            <Ionicons name="shield-checkmark-outline" size={19} color={c.primary} />
-          </Pressable>
+          {canManageRules && (
+            <Pressable
+              onPress={() => setRulesVisible(true)}
+              accessibilityLabel="Configure food safety rules"
+              style={[styles.iconButton, { backgroundColor: c.surface, borderColor: c.border }]}
+            >
+              <Ionicons name="shield-checkmark-outline" size={19} color={c.primary} />
+            </Pressable>
+          )}
           <Pressable
             onPress={onToggleTheme}
             accessibilityLabel="Toggle light or dark theme"
@@ -331,21 +359,23 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: c.text }]}>Refrigerators</Text>
         <View style={styles.headerBtnGroup}>
-          <Pressable
-            onPress={openSimulatorMenu}
-            disabled={refrigerators.length === 0}
-            accessibilityLabel="Simulate sensor reading"
-            style={[
-              styles.logTempChip,
-              {
-                backgroundColor: c.accentSoft,
-                opacity: refrigerators.length === 0 ? 0.5 : 1,
-              },
-            ]}
-          >
-            <Ionicons name="pulse-outline" size={14} color={c.accent} />
-            <Text style={[styles.logTempChipText, { color: c.accent }]}>Simulate</Text>
-          </Pressable>
+          {canSimulate && (
+            <Pressable
+              onPress={openSimulatorMenu}
+              disabled={refrigerators.length === 0}
+              accessibilityLabel="Simulate sensor reading"
+              style={[
+                styles.logTempChip,
+                {
+                  backgroundColor: c.accentSoft,
+                  opacity: refrigerators.length === 0 ? 0.5 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="pulse-outline" size={14} color={c.accent} />
+              <Text style={[styles.logTempChipText, { color: c.accent }]}>Simulate</Text>
+            </Pressable>
+          )}
           <Pressable
             onPress={() => openLogModal()}
             disabled={refrigerators.length === 0}
@@ -360,13 +390,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <Ionicons name="thermometer-outline" size={14} color={c.primary} />
             <Text style={[styles.logTempChipText, { color: c.primary }]}>Log Temp</Text>
           </Pressable>
-          <Pressable
-            onPress={openAddModal}
-            style={[styles.addUnitBtn, { backgroundColor: c.primary }]}
-          >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={styles.addUnitText}>Add Unit</Text>
-          </Pressable>
+          {canManageUnits && (
+            <Pressable
+              onPress={openAddModal}
+              style={[styles.addUnitBtn, { backgroundColor: c.primary }]}
+            >
+              <Ionicons name="add" size={16} color="#FFFFFF" />
+              <Text style={styles.addUnitText}>Add Unit</Text>
+            </Pressable>
+          )}
         </View>
       </View>
 
@@ -679,6 +711,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         unit={selectedUnit}
         alerts={alerts}
         theme={theme}
+        canManageUnits={canManageUnits}
         onClose={() => setSelectedUnit(null)}
         onEdit={openEditModal}
         onLogTemp={openLogModal}
@@ -730,6 +763,21 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rolePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  rolePillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.7,
   },
   brand: {
     fontSize: 25,

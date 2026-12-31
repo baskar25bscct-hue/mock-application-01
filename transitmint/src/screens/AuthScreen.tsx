@@ -16,6 +16,7 @@ import { AppTheme } from '../theme/theme';
 import {
   AuthSession,
   RegistrationErrors,
+  UserRole,
   evaluatePasswordStrength,
   getPasswordChecks,
   signIn,
@@ -39,6 +40,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const c = theme.colors;
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
+  const [role, setRole] = useState<UserRole>('user');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -85,7 +87,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setLoading(true);
     try {
       const session = isSignUp
-        ? await signUp({ name, email, password, confirmPassword, acceptedTerms })
+        ? await signUp({ name, email, password, role, confirmPassword, acceptedTerms })
         : await signIn({ email, password });
       onAuthenticated(session);
     } catch (err) {
@@ -179,8 +181,52 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {/* Form Card */}
           <View style={[styles.formCard, { backgroundColor: c.surface, borderColor: c.border }]}>
             {isSignUp && (
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: c.textMuted }]}>FULL NAME</Text>
+              <>
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: c.textMuted }]}>ACCOUNT ROLE</Text>
+                  <View style={[styles.segmented, { backgroundColor: c.surfaceMuted }]}>
+                    <Pressable
+                      onPress={() => setRole('user')}
+                      style={[
+                        styles.segmentBtn,
+                        role === 'user' && { backgroundColor: c.surface },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.segmentText,
+                          { color: role === 'user' ? c.text : c.textMuted },
+                        ]}
+                      >
+                        Regular User
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setRole('admin')}
+                      style={[
+                        styles.segmentBtn,
+                        role === 'admin' && { backgroundColor: c.surface },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.segmentText,
+                          { color: role === 'admin' ? c.primary : c.textMuted },
+                        ]}
+                      >
+                        Administrator
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Text style={[styles.roleHint, { color: c.textMuted }]}>
+                    {role === 'admin'
+                      ? 'Full access: manage units, safety rules, simulator & audit log.'
+                      : 'Standard access: monitor units, record temps, alerts & export reports.'}
+                  </Text>
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: c.textMuted }]}>FULL NAME</Text>
                 <View
                   style={[
                     styles.inputWrap,
@@ -209,6 +255,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <Text style={[styles.fieldError, { color: c.danger }]}>{fieldErrors.name}</Text>
                 ) : null}
               </View>
+              </>
             )}
 
             <View style={styles.field}>
@@ -592,6 +639,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
+  },
+  roleHint: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 1,
   },
   errorBox: {
     flexDirection: 'row',
