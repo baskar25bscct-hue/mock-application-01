@@ -1,4 +1,4 @@
-import { RefrigeratorUnit, TempAlert } from '../models/coldChain';
+import { RefrigeratorUnit, TempAlert, TemperatureLog } from '../models/coldChain';
 
 export const INITIAL_REFRIGERATORS: RefrigeratorUnit[] = [
   {
@@ -92,5 +92,41 @@ export const INITIAL_ALERTS: TempAlert[] = [
     tempC: 3.4,
     timestamp: '42 min ago',
     acknowledged: true,
+  },
+];
+
+export const INITIAL_TEMP_LOGS: TemperatureLog[] = [
+  {
+    id: 'log-1',
+    unitId: 'ref-3',
+    unitName: 'Deep Freeze Unit 1',
+    tempC: -11.2,
+    recordedAt: '2026-12-31T11:40:00',
+    dateLabel: '2026-12-31',
+    timeLabel: '11:40',
+    note: 'Compressor running loud; maintenance notified.',
+    status: 'critical',
+  },
+  {
+    id: 'log-2',
+    unitId: 'ref-2',
+    unitName: 'Walk-in Cooler A',
+    tempC: 7.8,
+    recordedAt: '2026-12-31T11:32:00',
+    dateLabel: '2026-12-31',
+    timeLabel: '11:32',
+    note: 'Restocking delivery in progress, door briefly open.',
+    status: 'warning',
+  },
+  {
+    id: 'log-3',
+    unitId: 'ref-1',
+    unitName: 'Reefer Van #04',
+    tempC: 3.4,
+    recordedAt: '2026-12-31T09:15:00',
+    dateLabel: '2026-12-31',
+    timeLabel: '09:15',
+    note: 'Morning pre-departure inspection passed.',
+    status: 'optimal',
   },
 ];

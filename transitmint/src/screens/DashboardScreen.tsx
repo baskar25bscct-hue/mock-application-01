@@ -1,22 +1,25 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RefrigeratorUnit, TempAlert, UnitStatus } from '../models/coldChain';
+import { RefrigeratorUnit, TempAlert, TemperatureLog, UnitStatus } from '../models/coldChain';
 import { AppTheme } from '../theme/theme';
 import { TempSparkline } from '../components/TempSparkline';
 import { RefrigeratorFormModal } from '../components/RefrigeratorFormModal';
 import { RefrigeratorDetailModal } from '../components/RefrigeratorDetailModal';
+import { LogTempModal } from '../components/LogTempModal';
 
 interface DashboardScreenProps {
   theme: AppTheme;
   userName?: string;
   refrigerators: RefrigeratorUnit[];
   alerts: TempAlert[];
+  tempLogs: TemperatureLog[];
   onToggleTheme: () => void;
   onAcknowledgeAlert: (alertId: string) => void;
   onAddRefrigerator: (unit: RefrigeratorUnit) => void;
   onUpdateRefrigerator: (unit: RefrigeratorUnit) => void;
   onDeleteRefrigerator: (unitId: string) => void;
+  onLogTemperature: (log: TemperatureLog) => void;
   onLogout: () => void;
 }
 
@@ -32,11 +35,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   userName,
   refrigerators,
   alerts,
+  tempLogs,
   onToggleTheme,
   onAcknowledgeAlert,
   onAddRefrigerator,
   onUpdateRefrigerator,
   onDeleteRefrigerator,
+  onLogTemperature,
   onLogout,
 }) => {
   const c = theme.colors;
@@ -44,6 +49,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [selectedUnit, setSelectedUnit] = useState<RefrigeratorUnit | null>(null);
   const [formVisible, setFormVisible] = useState(false);
   const [editingUnit, setEditingUnit] = useState<RefrigeratorUnit | null>(null);
+  const [logModalVisible, setLogModalVisible] = useState(false);
+  const [logUnitId, setLogUnitId] = useState<string | null>(null);
   const firstName = userName?.trim().split(' ')[0] || 'Operator';
 
   const openAddModal = () => {
@@ -54,6 +61,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const openEditModal = (unit: RefrigeratorUnit) => {
     setEditingUnit(unit);
     setFormVisible(true);
+  };
+
+  const openLogModal = (unit?: RefrigeratorUnit) => {
+    setLogUnitId(unit?.id ?? refrigerators[0]?.id ?? null);
+    setLogModalVisible(true);
   };
 
   const handleSaveUnit = (unit: RefrigeratorUnit, isEdit: boolean) => {
@@ -213,13 +225,29 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* Refrigerators Section */}
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: c.text }]}>Refrigerators</Text>
-        <Pressable
-          onPress={openAddModal}
-          style={[styles.addUnitBtn, { backgroundColor: c.primary }]}
-        >
-          <Ionicons name="add" size={16} color="#FFFFFF" />
-          <Text style={styles.addUnitText}>Add Unit</Text>
-        </Pressable>
+        <View style={styles.headerBtnGroup}>
+          <Pressable
+            onPress={() => openLogModal()}
+            disabled={refrigerators.length === 0}
+            style={[
+              styles.logTempChip,
+              {
+                backgroundColor: c.primarySoft,
+                opacity: refrigerators.length === 0 ? 0.5 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="thermometer-outline" size={14} color={c.primary} />
+            <Text style={[styles.logTempChipText, { color: c.primary }]}>Log Temp</Text>
+          </Pressable>
+          <Pressable
+            onPress={openAddModal}
+            style={[styles.addUnitBtn, { backgroundColor: c.primary }]}
+          >
+            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Text style={styles.addUnitText}>Add Unit</Text>
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -400,12 +428,50 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         })}
       </View>
 
+      {/* Temperature Logs Section */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: c.text }]}>Temperature Logs</Text>
+        <Text style={[styles.sectionCount, { color: c.textMuted }]}>
+          {tempLogs.length} recorded
+        </Text>
+      </View>
+
+      <View style={styles.logsList}>
+        {tempLogs.slice(0, 6).map((log) => {
+          const st = getStatusStyle(log.status);
+          return (
+            <View
+              key={log.id}
+              style={[styles.logCard, { backgroundColor: c.surface, borderColor: c.border }]}
+            >
+              <View style={[styles.logTempBadge, { backgroundColor: st.bg }]}>
+                <Text style={[styles.logTempText, { color: st.color }]}>
+                  {log.tempC.toFixed(1)}°
+                </Text>
+              </View>
+              <View style={styles.logBody}>
+                <Text style={[styles.logUnit, { color: c.text }]} numberOfLines={1}>
+                  {log.unitName}
+                </Text>
+                <Text style={[styles.logMeta, { color: c.textMuted }]}>
+                  {log.dateLabel} · {log.timeLabel}
+                </Text>
+                <Text style={[styles.logNote, { color: c.textSecondary }]} numberOfLines={2}>
+                  {log.note}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
       <RefrigeratorDetailModal
         unit={selectedUnit}
         alerts={alerts}
         theme={theme}
         onClose={() => setSelectedUnit(null)}
         onEdit={openEditModal}
+        onLogTemp={openLogModal}
         onDelete={onDeleteRefrigerator}
       />
 
@@ -415,6 +481,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         initialUnit={editingUnit}
         onClose={() => setFormVisible(false)}
         onSave={handleSaveUnit}
+      />
+
+      <LogTempModal
+        visible={logModalVisible}
+        theme={theme}
+        refrigerators={refrigerators}
+        defaultUnitId={logUnitId}
+        onClose={() => setLogModalVisible(false)}
+        onSave={onLogTemperature}
       />
     </ScrollView>
   );
@@ -527,6 +602,63 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
+  },
+  headerBtnGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  logTempChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  logTempChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  logsList: {
+    gap: 9,
+  },
+  logCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+  },
+  logTempBadge: {
+    minWidth: 54,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logTempText: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  logBody: {
+    flex: 1,
+    gap: 2,
+  },
+  logUnit: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  logMeta: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  logNote: {
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
   },
   emptyCard: {
     borderRadius: 18,

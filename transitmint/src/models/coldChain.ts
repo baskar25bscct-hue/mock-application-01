@@ -28,3 +28,15 @@ export interface TempAlert {
   timestamp: string;
   acknowledged: boolean;
 }
+
+export interface TemperatureLog {
+  id: string;
+  unitId: string;
+  unitName: string;
+  tempC: number;
+  recordedAt: string;
+  dateLabel: string;
+  timeLabel: string;
+  note: string;
+  status: UnitStatus;
+}

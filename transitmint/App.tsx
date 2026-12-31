@@ -4,9 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { darkTheme, lightTheme, ThemeMode } from './src/theme/theme';
 import { INITIAL_PASSES, INITIAL_TRIPS } from './src/data/mockData';
-import { INITIAL_ALERTS, INITIAL_REFRIGERATORS } from './src/data/coldChainData';
+import { INITIAL_ALERTS, INITIAL_REFRIGERATORS, INITIAL_TEMP_LOGS } from './src/data/coldChainData';
 import { TabKey, TransitPass, TripLog } from './src/models/transit';
-import { RefrigeratorUnit, TempAlert } from './src/models/coldChain';
+import { RefrigeratorUnit, TempAlert, TemperatureLog } from './src/models/coldChain';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -38,6 +38,7 @@ export default function App() {
   const [trips, setTrips] = useState<TripLog[]>(INITIAL_TRIPS);
   const [refrigerators, setRefrigerators] = useState<RefrigeratorUnit[]>(INITIAL_REFRIGERATORS);
   const [alerts, setAlerts] = useState<TempAlert[]>(INITIAL_ALERTS);
+  const [tempLogs, setTempLogs] = useState<TemperatureLog[]>(INITIAL_TEMP_LOGS);
   const [showAddTrip, setShowAddTrip] = useState(false);
 
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
@@ -61,6 +62,43 @@ export default function App() {
   const handleDeleteRefrigerator = (unitId: string) => {
     setRefrigerators((prev) => prev.filter((u) => u.id !== unitId));
     setAlerts((prev) => prev.filter((a) => a.unitId !== unitId));
+    setTempLogs((prev) => prev.filter((l) => l.unitId !== unitId));
+  };
+
+  const handleLogTemperature = (log: TemperatureLog) => {
+    setTempLogs((prev) => [log, ...prev]);
+    setRefrigerators((prev) =>
+      prev.map((u) =>
+        u.id === log.unitId
+          ? {
+              ...u,
+              currentTempC: log.tempC,
+              status: log.status,
+              lastUpdated: `${log.timeLabel}`,
+              historyC: [...u.historyC.slice(-6), log.tempC],
+            }
+          : u
+      )
+    );
+    if (log.status === 'warning' || log.status === 'critical') {
+      setAlerts((prev) => [
+        {
+          id: `alt-${Date.now()}`,
+          unitId: log.unitId,
+          unitName: log.unitName,
+          title:
+            log.status === 'critical'
+              ? 'Critical Temperature Excursion'
+              : 'Temperature Out of Range',
+          message: `Recorded ${log.tempC.toFixed(1)}°C at ${log.dateLabel} ${log.timeLabel}. ${log.note}`,
+          severity: log.status === 'critical' ? 'critical' : 'warning',
+          tempC: log.tempC,
+          timestamp: 'Just now',
+          acknowledged: false,
+        },
+        ...prev,
+      ]);
+    }
   };
 
   const handleToggleTheme = () => {
@@ -162,11 +200,13 @@ export default function App() {
               userName={session?.name}
               refrigerators={refrigerators}
               alerts={alerts}
+              tempLogs={tempLogs}
               onToggleTheme={handleToggleTheme}
               onAcknowledgeAlert={handleAcknowledgeAlert}
               onAddRefrigerator={handleAddRefrigerator}
               onUpdateRefrigerator={handleUpdateRefrigerator}
               onDeleteRefrigerator={handleDeleteRefrigerator}
+              onLogTemperature={handleLogTemperature}
               onLogout={() => void handleLogout()}
             />
           )}

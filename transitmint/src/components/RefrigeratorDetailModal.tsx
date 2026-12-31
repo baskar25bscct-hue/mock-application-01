@@ -11,6 +11,7 @@ interface RefrigeratorDetailModalProps {
   theme: AppTheme;
   onClose: () => void;
   onEdit: (unit: RefrigeratorUnit) => void;
+  onLogTemp: (unit: RefrigeratorUnit) => void;
   onDelete: (unitId: string) => void;
 }
 
@@ -20,6 +21,7 @@ export const RefrigeratorDetailModal: React.FC<RefrigeratorDetailModalProps> = (
   theme,
   onClose,
   onEdit,
+  onLogTemp,
   onDelete,
 }) => {
   const c = theme.colors;
@@ -168,6 +170,21 @@ export const RefrigeratorDetailModal: React.FC<RefrigeratorDetailModalProps> = (
             )}
 
             {/* Action Buttons */}
+            <Pressable
+              onPress={() => {
+                const target = unit;
+                onClose();
+                onLogTemp(target);
+              }}
+              style={({ pressed }) => [
+                styles.logBtn,
+                { backgroundColor: c.primarySoft, borderColor: c.primary, opacity: pressed ? 0.9 : 1 },
+              ]}
+            >
+              <Ionicons name="thermometer-outline" size={18} color={c.primary} />
+              <Text style={[styles.logBtnText, { color: c.primary }]}>Record Temperature</Text>
+            </Pressable>
+
             <View style={styles.actionsRow}>
               <Pressable
                 onPress={() => {
@@ -352,7 +369,20 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 6,
+  },
+  logBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  logBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   editBtn: {
     flex: 1.5,
