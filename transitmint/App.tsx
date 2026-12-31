@@ -6,7 +6,16 @@ import { darkTheme, lightTheme, ThemeMode } from './src/theme/theme';
 import { INITIAL_PASSES, INITIAL_TRIPS } from './src/data/mockData';
 import { INITIAL_ALERTS, INITIAL_REFRIGERATORS, INITIAL_TEMP_LOGS } from './src/data/coldChainData';
 import { TabKey, TransitPass, TripLog } from './src/models/transit';
-import { RefrigeratorUnit, TempAlert, TemperatureLog } from './src/models/coldChain';
+import {
+  FoodSafetyRule,
+  RefrigeratorUnit,
+  TempAlert,
+  TemperatureLog,
+} from './src/models/coldChain';
+import {
+  DEFAULT_SAFETY_RULES,
+  classifyTemperatureReading,
+} from './src/services/safetyRules';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -39,9 +48,41 @@ export default function App() {
   const [refrigerators, setRefrigerators] = useState<RefrigeratorUnit[]>(INITIAL_REFRIGERATORS);
   const [alerts, setAlerts] = useState<TempAlert[]>(INITIAL_ALERTS);
   const [tempLogs, setTempLogs] = useState<TemperatureLog[]>(INITIAL_TEMP_LOGS);
+  const [safetyRules, setSafetyRules] = useState<FoodSafetyRule[]>(DEFAULT_SAFETY_RULES);
   const [showAddTrip, setShowAddTrip] = useState(false);
 
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
+
+  const reclassifyAll = (nextRules: FoodSafetyRule[]) => {
+    setRefrigerators((prev) => {
+      const updatedUnits = prev.map((u) => ({
+        ...u,
+        status: classifyTemperatureReading(u.currentTempC, u, nextRules).status,
+      }));
+      setTempLogs((prevLogs) =>
+        prevLogs.map((log) => {
+          const unit = updatedUnits.find((u) => u.id === log.unitId);
+          if (!unit) return log;
+          const cls = classifyTemperatureReading(log.tempC, unit, nextRules);
+          return { ...log, status: cls.status, classificationReason: cls.reason };
+        })
+      );
+      return updatedUnits;
+    });
+  };
+
+  const handleUpdateRule = (ruleId: string, patch: Partial<FoodSafetyRule>) => {
+    setSafetyRules((prev) => {
+      const next = prev.map((r) => (r.id === ruleId ? { ...r, ...patch } : r));
+      reclassifyAll(next);
+      return next;
+    });
+  };
+
+  const handleResetRules = () => {
+    setSafetyRules(DEFAULT_SAFETY_RULES);
+    reclassifyAll(DEFAULT_SAFETY_RULES);
+  };
 
   const handleAcknowledgeAlert = (alertId: string) => {
     setAlerts((prev) =>
@@ -201,12 +242,15 @@ export default function App() {
               refrigerators={refrigerators}
               alerts={alerts}
               tempLogs={tempLogs}
+              safetyRules={safetyRules}
               onToggleTheme={handleToggleTheme}
               onAcknowledgeAlert={handleAcknowledgeAlert}
               onAddRefrigerator={handleAddRefrigerator}
               onUpdateRefrigerator={handleUpdateRefrigerator}
               onDeleteRefrigerator={handleDeleteRefrigerator}
               onLogTemperature={handleLogTemperature}
+              onUpdateRule={handleUpdateRule}
+              onResetRules={handleResetRules}
               onLogout={() => void handleLogout()}
             />
           )}

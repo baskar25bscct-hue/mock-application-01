@@ -39,4 +39,23 @@ export interface TemperatureLog {
   timeLabel: string;
   note: string;
   status: UnitStatus;
+  classificationReason?: string;
+}
+
+export interface FoodSafetyRule {
+  id: string;
+  name: string;
+  unitTypes: RefrigeratorUnit['type'][];
+  warningBufferC: number;
+  criticalBufferC: number;
+  dangerZoneMinC: number | null;
+  dangerZoneMaxC: number | null;
+  enabled: boolean;
+}
+
+export interface SafetyClassification {
+  status: UnitStatus;
+  ruleName: string;
+  reason: string;
+  recommendedAction: string;
 }

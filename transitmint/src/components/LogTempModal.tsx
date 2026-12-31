@@ -11,13 +11,15 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RefrigeratorUnit, TemperatureLog, UnitStatus } from '../models/coldChain';
+import { FoodSafetyRule, RefrigeratorUnit, TemperatureLog } from '../models/coldChain';
+import { classifyTemperatureReading } from '../services/safetyRules';
 import { AppTheme } from '../theme/theme';
 
 interface LogTempModalProps {
   visible: boolean;
   theme: AppTheme;
   refrigerators: RefrigeratorUnit[];
+  safetyRules: FoodSafetyRule[];
   defaultUnitId?: string | null;
   onClose: () => void;
   onSave: (log: TemperatureLog) => void;
@@ -38,18 +40,11 @@ function getNowTimeString(): string {
   return `${h}:${min}`;
 }
 
-function evaluateTempStatus(tempC: number, unit: RefrigeratorUnit): UnitStatus {
-  const highDiff = tempC - unit.targetMaxC;
-  const lowDiff = unit.targetMinC - tempC;
-  if (highDiff >= 3 || lowDiff >= 3) return 'critical';
-  if (highDiff > 0 || lowDiff > 0) return 'warning';
-  return 'optimal';
-}
-
 export const LogTempModal: React.FC<LogTempModalProps> = ({
   visible,
   theme,
   refrigerators,
+  safetyRules,
   defaultUnitId,
   onClose,
   onSave,
@@ -76,10 +71,11 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
 
   const selectedUnit = refrigerators.find((u) => u.id === unitId);
   const parsedPreview = Number.parseFloat(tempText);
-  const previewStatus =
+  const previewClassification =
     selectedUnit && !Number.isNaN(parsedPreview)
-      ? evaluateTempStatus(parsedPreview, selectedUnit)
+      ? classifyTemperatureReading(parsedPreview, selectedUnit, safetyRules)
       : null;
+  const previewStatus = previewClassification?.status ?? null;
 
   const previewColor =
     previewStatus === 'critical'
@@ -115,7 +111,7 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
       return;
     }
 
-    const status = evaluateTempStatus(tempC, selectedUnit);
+    const classification = classifyTemperatureReading(tempC, selectedUnit, safetyRules);
     const cleanedNote = note.replace(/[\u0000-\u001F\u007F]/g, '').trim();
 
     onSave({
@@ -127,7 +123,8 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
       dateLabel: trimmedDate,
       timeLabel: trimmedTime,
       note: cleanedNote || 'Routine manual reading',
-      status,
+      status: classification.status,
+      classificationReason: classification.reason,
     });
     onClose();
   };
@@ -222,7 +219,7 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
                   { backgroundColor: c.surfaceMuted, color: c.text, borderColor: c.border },
                 ]}
               />
-              {previewStatus && (
+              {previewClassification && previewStatus && (
                 <View style={[styles.previewPill, { backgroundColor: previewBg }]}>
                   <Ionicons
                     name={
@@ -236,11 +233,7 @@ export const LogTempModal: React.FC<LogTempModalProps> = ({
                     color={previewColor}
                   />
                   <Text style={[styles.previewText, { color: previewColor }]}>
-                    {previewStatus === 'optimal'
-                      ? 'Within target range'
-                      : previewStatus === 'warning'
-                      ? 'Outside target — will create warning alert'
-                      : 'Critical excursion — will create critical alert'}
+                    {previewClassification.ruleName}: {previewClassification.reason}
                   </Text>
                 </View>
               )}
@@ -429,6 +422,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   previewText: {
+    flex: 1,
     fontSize: 12,
     fontWeight: '700',
   },

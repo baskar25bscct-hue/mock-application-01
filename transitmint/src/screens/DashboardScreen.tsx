@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RefrigeratorUnit, TempAlert, TemperatureLog, UnitStatus } from '../models/coldChain';
+import {
+  FoodSafetyRule,
+  RefrigeratorUnit,
+  TempAlert,
+  TemperatureLog,
+  UnitStatus,
+} from '../models/coldChain';
 import { AppTheme } from '../theme/theme';
 import { TempSparkline } from '../components/TempSparkline';
 import { RefrigeratorFormModal } from '../components/RefrigeratorFormModal';
 import { RefrigeratorDetailModal } from '../components/RefrigeratorDetailModal';
 import { LogTempModal } from '../components/LogTempModal';
+import { SafetyRulesModal } from '../components/SafetyRulesModal';
 
 interface DashboardScreenProps {
   theme: AppTheme;
@@ -14,12 +21,15 @@ interface DashboardScreenProps {
   refrigerators: RefrigeratorUnit[];
   alerts: TempAlert[];
   tempLogs: TemperatureLog[];
+  safetyRules: FoodSafetyRule[];
   onToggleTheme: () => void;
   onAcknowledgeAlert: (alertId: string) => void;
   onAddRefrigerator: (unit: RefrigeratorUnit) => void;
   onUpdateRefrigerator: (unit: RefrigeratorUnit) => void;
   onDeleteRefrigerator: (unitId: string) => void;
   onLogTemperature: (log: TemperatureLog) => void;
+  onUpdateRule: (ruleId: string, patch: Partial<FoodSafetyRule>) => void;
+  onResetRules: () => void;
   onLogout: () => void;
 }
 
@@ -36,12 +46,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   refrigerators,
   alerts,
   tempLogs,
+  safetyRules,
   onToggleTheme,
   onAcknowledgeAlert,
   onAddRefrigerator,
   onUpdateRefrigerator,
   onDeleteRefrigerator,
   onLogTemperature,
+  onUpdateRule,
+  onResetRules,
   onLogout,
 }) => {
   const c = theme.colors;
@@ -51,6 +64,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [editingUnit, setEditingUnit] = useState<RefrigeratorUnit | null>(null);
   const [logModalVisible, setLogModalVisible] = useState(false);
   const [logUnitId, setLogUnitId] = useState<string | null>(null);
+  const [rulesVisible, setRulesVisible] = useState(false);
   const firstName = userName?.trim().split(' ')[0] || 'Operator';
 
   const openAddModal = () => {
@@ -124,6 +138,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <Text style={[styles.brand, { color: c.text }]}>Cold-Chain Monitor</Text>
         </View>
         <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => setRulesVisible(true)}
+            accessibilityLabel="Configure food safety rules"
+            style={[styles.iconButton, { backgroundColor: c.surface, borderColor: c.border }]}
+          >
+            <Ionicons name="shield-checkmark-outline" size={19} color={c.primary} />
+          </Pressable>
           <Pressable
             onPress={onToggleTheme}
             accessibilityLabel="Toggle light or dark theme"
@@ -459,6 +480,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 <Text style={[styles.logNote, { color: c.textSecondary }]} numberOfLines={2}>
                   {log.note}
                 </Text>
+                {log.classificationReason ? (
+                  <Text style={[styles.logReason, { color: st.color }]} numberOfLines={1}>
+                    {log.classificationReason}
+                  </Text>
+                ) : null}
               </View>
             </View>
           );
@@ -487,9 +513,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         visible={logModalVisible}
         theme={theme}
         refrigerators={refrigerators}
+        safetyRules={safetyRules}
         defaultUnitId={logUnitId}
         onClose={() => setLogModalVisible(false)}
         onSave={onLogTemperature}
+      />
+
+      <SafetyRulesModal
+        visible={rulesVisible}
+        theme={theme}
+        rules={safetyRules}
+        onClose={() => setRulesVisible(false)}
+        onUpdateRule={onUpdateRule}
+        onResetDefaults={onResetRules}
       />
     </ScrollView>
   );
@@ -658,6 +694,11 @@ const styles = StyleSheet.create({
   logNote: {
     fontSize: 12,
     lineHeight: 16,
+    marginTop: 2,
+  },
+  logReason: {
+    fontSize: 11,
+    fontWeight: '700',
     marginTop: 2,
   },
   emptyCard: {
