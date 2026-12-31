@@ -23,6 +23,8 @@ interface DashboardScreenProps {
   alerts: TempAlert[];
   tempLogs: TemperatureLog[];
   safetyRules: FoodSafetyRule[];
+  notificationsEnabled: boolean;
+  onToggleNotifications: () => void;
   onToggleTheme: () => void;
   onAcknowledgeAlert: (alertId: string) => void;
   onAddRefrigerator: (unit: RefrigeratorUnit) => void;
@@ -49,6 +51,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   alerts,
   tempLogs,
   safetyRules,
+  notificationsEnabled,
+  onToggleNotifications,
   onToggleTheme,
   onAcknowledgeAlert,
   onAddRefrigerator,
@@ -156,6 +160,23 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <Text style={[styles.brand, { color: c.text }]}>Cold-Chain Monitor</Text>
         </View>
         <View style={styles.headerActions}>
+          <Pressable
+            onPress={onToggleNotifications}
+            accessibilityLabel="Toggle alert notifications"
+            style={[
+              styles.iconButton,
+              {
+                backgroundColor: notificationsEnabled ? c.primarySoft : c.surface,
+                borderColor: notificationsEnabled ? c.primary : c.border,
+              },
+            ]}
+          >
+            <Ionicons
+              name={notificationsEnabled ? 'notifications' : 'notifications-off-outline'}
+              size={18}
+              color={notificationsEnabled ? c.primary : c.textMuted}
+            />
+          </Pressable>
           <Pressable
             onPress={() => setRulesVisible(true)}
             accessibilityLabel="Configure food safety rules"

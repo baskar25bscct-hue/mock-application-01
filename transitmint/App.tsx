@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, useColorScheme } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, StyleSheet, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { darkTheme, lightTheme, ThemeMode } from './src/theme/theme';
@@ -21,6 +21,10 @@ import {
   generateBatchReadings,
   generateSimulatedReading,
 } from './src/services/sensorSimulator';
+import {
+  initializeNotifications,
+  sendTemperatureAlertNotification,
+} from './src/services/notificationService';
 import { BottomNav } from './src/components/BottomNav';
 import { QuickTripModal } from './src/components/QuickTripModal';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -54,9 +58,36 @@ export default function App() {
   const [alerts, setAlerts] = useState<TempAlert[]>(INITIAL_ALERTS);
   const [tempLogs, setTempLogs] = useState<TemperatureLog[]>(INITIAL_TEMP_LOGS);
   const [safetyRules, setSafetyRules] = useState<FoodSafetyRule[]>(DEFAULT_SAFETY_RULES);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [showAddTrip, setShowAddTrip] = useState(false);
 
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
+
+  useEffect(() => {
+    if (stage !== 'main') return;
+    let active = true;
+    void initializeNotifications().then((granted) => {
+      if (active) setNotificationsEnabled(granted);
+    });
+    return () => {
+      active = false;
+    };
+  }, [stage]);
+
+  const handleToggleNotifications = async () => {
+    if (notificationsEnabled) {
+      setNotificationsEnabled(false);
+      return;
+    }
+    const granted = await initializeNotifications();
+    setNotificationsEnabled(granted);
+    if (!granted) {
+      Alert.alert(
+        'Notifications Disabled',
+        'Enable notification permissions in Android Settings to receive critical temperature alerts.'
+      );
+    }
+  };
 
   const reclassifyAll = (nextRules: FoodSafetyRule[]) => {
     setRefrigerators((prev) => {
@@ -140,23 +171,24 @@ export default function App() {
       )
     );
     if (log.status === 'warning' || log.status === 'critical') {
-      setAlerts((prev) => [
-        {
-          id: `alt-${Date.now()}`,
-          unitId: log.unitId,
-          unitName: log.unitName,
-          title:
-            log.status === 'critical'
-              ? 'Critical Temperature Excursion'
-              : 'Temperature Out of Range',
-          message: `Recorded ${log.tempC.toFixed(1)}°C at ${log.dateLabel} ${log.timeLabel}. ${log.note}`,
-          severity: log.status === 'critical' ? 'critical' : 'warning',
-          tempC: log.tempC,
-          timestamp: 'Just now',
-          acknowledged: false,
-        },
-        ...prev,
-      ]);
+      const newAlert: TempAlert = {
+        id: `alt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        unitId: log.unitId,
+        unitName: log.unitName,
+        title:
+          log.status === 'critical'
+            ? 'Critical Temperature Excursion'
+            : 'Temperature Out of Range',
+        message: `Recorded ${log.tempC.toFixed(1)}°C at ${log.dateLabel} ${log.timeLabel}. ${log.note}`,
+        severity: log.status === 'critical' ? 'critical' : 'warning',
+        tempC: log.tempC,
+        timestamp: 'Just now',
+        acknowledged: false,
+      };
+      setAlerts((prev) => [newAlert, ...prev]);
+      if (notificationsEnabled) {
+        void sendTemperatureAlertNotification(newAlert);
+      }
     }
   };
 
@@ -261,6 +293,8 @@ export default function App() {
               alerts={alerts}
               tempLogs={tempLogs}
               safetyRules={safetyRules}
+              notificationsEnabled={notificationsEnabled}
+              onToggleNotifications={() => void handleToggleNotifications()}
               onToggleTheme={handleToggleTheme}
               onAcknowledgeAlert={handleAcknowledgeAlert}
               onAddRefrigerator={handleAddRefrigerator}
