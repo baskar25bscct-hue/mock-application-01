@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TabKey, TransitPass, TripLog } from '../models/transit';
 import { MODE_META } from '../data/mockData';
@@ -8,24 +8,36 @@ import { PassCard } from '../components/PassCard';
 
 interface DashboardScreenProps {
   theme: AppTheme;
+  userName?: string;
   activePass: TransitPass;
   trips: TripLog[];
   monthlyBudget: number;
   onToggleTheme: () => void;
   onOpenAddTrip: () => void;
   onNavigate: (tab: TabKey) => void;
+  onLogout: () => void;
 }
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   theme,
+  userName,
   activePass,
   trips,
   monthlyBudget,
   onToggleTheme,
   onOpenAddTrip,
   onNavigate,
+  onLogout,
 }) => {
   const c = theme.colors;
+  const firstName = userName?.trim().split(' ')[0] || 'Commuter';
+
+  const confirmLogout = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out of TransitMint?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign Out', style: 'destructive', onPress: onLogout },
+    ]);
+  };
 
   const monthlySpend = trips.reduce((acc, t) => acc + (t.usedPassName ? 0 : t.fare), 0) + activePass.price;
   const totalSaved = trips.reduce((acc, t) => acc + t.savedWithPass, 0) + 18.4;
@@ -39,7 +51,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* Top Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.greeting, { color: c.textMuted }]}>Good morning</Text>
+          <Text style={[styles.greeting, { color: c.textMuted }]}>Good morning, {firstName}</Text>
           <Text style={[styles.brand, { color: c.text }]}>TransitMint</Text>
         </View>
         <View style={styles.headerActions}>
@@ -55,12 +67,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             />
           </Pressable>
           <Pressable
-            onPress={() => onNavigate('passes')}
-            accessibilityLabel="Open pass wallet"
+            onPress={confirmLogout}
+            accessibilityLabel="Sign out"
             style={[styles.iconButton, { backgroundColor: c.surface, borderColor: c.border }]}
           >
-            <Ionicons name="notifications-outline" size={19} color={c.text} />
-            <View style={[styles.dot, { backgroundColor: c.primary }]} />
+            <Ionicons name="log-out-outline" size={19} color={c.danger} />
           </Pressable>
         </View>
       </View>

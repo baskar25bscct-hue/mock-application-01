@@ -13,12 +13,21 @@ import { PassesScreen } from './src/screens/PassesScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { AuthScreen } from './src/screens/AuthScreen';
+import {
+  AuthSession,
+  getActiveSession,
+  isOnboardingComplete,
+  markOnboardingComplete,
+  signOut,
+} from './src/services/authService';
 
-type AppStage = 'splash' | 'onboarding' | 'main';
+type AppStage = 'splash' | 'onboarding' | 'auth' | 'main';
 
 export default function App() {
   const systemScheme = useColorScheme();
   const [stage, setStage] = useState<AppStage>('splash');
+  const [session, setSession] = useState<AuthSession | null>(null);
   const [themeMode, setThemeMode] = useState<ThemeMode>(
     systemScheme === 'dark' ? 'dark' : 'light'
   );
@@ -55,11 +64,39 @@ export default function App() {
     );
   };
 
+  const handleSplashFinish = async () => {
+    const existingSession = await getActiveSession();
+    if (existingSession) {
+      setSession(existingSession);
+      setStage('main');
+      return;
+    }
+    const onboarded = await isOnboardingComplete();
+    setStage(onboarded ? 'auth' : 'onboarding');
+  };
+
+  const handleOnboardingComplete = async () => {
+    await markOnboardingComplete();
+    setStage('auth');
+  };
+
+  const handleAuthenticated = (nextSession: AuthSession) => {
+    setSession(nextSession);
+    setActiveTab('home');
+    setStage('main');
+  };
+
+  const handleLogout = async () => {
+    await signOut();
+    setSession(null);
+    setStage('auth');
+  };
+
   if (stage === 'splash') {
     return (
       <SafeAreaProvider>
         <StatusBar style="light" />
-        <SplashScreen onFinish={() => setStage('onboarding')} />
+        <SplashScreen onFinish={() => void handleSplashFinish()} />
       </SafeAreaProvider>
     );
   }
@@ -68,7 +105,20 @@ export default function App() {
     return (
       <SafeAreaProvider>
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
-        <OnboardingScreen theme={theme} onComplete={() => setStage('main')} />
+        <OnboardingScreen theme={theme} onComplete={() => void handleOnboardingComplete()} />
+      </SafeAreaProvider>
+    );
+  }
+
+  if (stage === 'auth') {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <AuthScreen
+          theme={theme}
+          onAuthenticated={handleAuthenticated}
+          onToggleTheme={handleToggleTheme}
+        />
       </SafeAreaProvider>
     );
   }
@@ -85,12 +135,14 @@ export default function App() {
           {activeTab === 'home' && (
             <DashboardScreen
               theme={theme}
+              userName={session?.name}
               activePass={activePass}
               trips={trips}
               monthlyBudget={120}
               onToggleTheme={handleToggleTheme}
               onOpenAddTrip={() => setShowAddTrip(true)}
               onNavigate={setActiveTab}
+              onLogout={() => void handleLogout()}
             />
           )}
           {activeTab === 'planner' && <PlannerScreen theme={theme} />}
